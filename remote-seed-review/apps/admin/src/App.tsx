@@ -4160,7 +4160,7 @@ export function App() {
                   <span>Resume Normal Auto-Rotation</span>
                 </div>
                 <p className="text-xs text-slate-400">
-                  Restores normal 10-second automatic page cycling through all timetable pages and Frequent Services (excluding ceremony slides).
+                  Restores normal 10-second automatic page cycling through all timetable pages, Frequent Services, and Regular Credits & QR slide (excluding ceremony slides).
                 </p>
                 <button
                   type="button"

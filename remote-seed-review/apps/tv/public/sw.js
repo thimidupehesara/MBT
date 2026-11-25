@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mahiyanganaya-tv-v7';
+const CACHE_NAME = 'mahiyanganaya-tv-v8';
 const PRECACHE_URLS = [
   '/tv/',
   '/tv/index.html',

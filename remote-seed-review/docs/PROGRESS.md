@@ -28,6 +28,31 @@ See [AGENTS.md](../AGENTS.md) for the handover, owner items, branch status and d
 | Audit Mobile App Isolation & Standalone MTBA Admin PWA for PWABuilder           | Done    |
 | Custom Ceremony Slides (Logos Only & QR Only) with TV & Admin Controls          | Done    |
 | Fix Ceremony Slides TV Sync, Bust SW Cache & Clean Up Admin Buttons             | Done    |
+| Restore Regular Credits Slide to Normal TV Rotation & Fix Ceremony Hold Slides | Done    |
+
+## Done
+- [DONE] Restore Regular Credits Slide to Normal TV Rotation & Fix Ceremony Hold Slides:
+  - 1. Restored Regular Credits Slide to Automatic Slideshow Rotation (`apps/tv/src/App.tsx`):
+    - Configured `totalSlides = scheduleCount + 2` in `auto` mode.
+    - Set `frequentSlideIndex = scheduleCount` and `creditsSlideIndex = scheduleCount + 1`.
+    - Set `isFrequentSlide = (tvHold.mode === 'frequent') || (slideIndex === frequentSlideIndex)`.
+    - Set `isCreditsSlide = (tvHold.mode === 'credits') || (slideIndex === creditsSlideIndex)`.
+    - Normal `auto` loop now cycles through: `[Timetable Page 1..N, Frequent Services Slide, Regular Credits Slide]` and then cleanly loops back to `Page 1`.
+    - Ceremony slides (`logos-only.png` and `qr-only.png`) remain strictly excluded from auto rotation, displayed only when held on demand (`ceremony_logos` or `ceremony_qr`).
+    - When switching from hold modes back to `auto`, immediately resets to Timetable Page 1 (`setIndex(0)`).
+    - Image preloads updated to `/tv/credits-slide.webp` and `/tv/credits-slide.png`.
+  - 2. Service Worker Cache Bump (`apps/tv/public/sw.js`):
+    - Bumped Service Worker cache name to `mahiyanganaya-tv-v8` to delete older caches and claim clients immediately.
+  - 3. Admin Card Copy Refinement (`apps/admin/src/App.tsx`):
+    - Updated Resume Normal Auto-Rotation card description to reflect that the cycle includes timetable pages, Frequent Services, and Regular Credits.
+  - 4. Unit Test Suite (`apps/tv/src/__tests__/frequentSlide.test.ts`):
+    - Updated tests to verify full 3-part sequence `[Pages 1..N] -> Frequent Services -> Regular Credits -> Page 1` with `totalSlides = scheduleCount + 2`.
+    - Verified single-page schedules and target index mappings.
+  - 5. Verification & Live Deployment:
+    - Ran `npm test`: all 22 test files and 267/267 tests passed.
+    - Ran `npm run typecheck` and backend `npx tsc --noEmit`: 0 errors.
+    - Assembled and deployed to Cloudflare Workers (Version ID `d195cc2e-12bc-4322-9c9f-b0fbbf4c1e20`).
+    - Verified live HTTP 200 responses on `/tv/version.json`, `/tv/sw.js` (`mahiyanganaya-tv-v8`), `/tv/logos-only.png`, `/tv/qr-only.png`, and `/tv/credits-slide.webp`.
 
 ## Done
 - [DONE] Fix Ceremony Slides TV Sync, Bust SW Cache & Clean Up Admin Buttons:

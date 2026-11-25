@@ -291,8 +291,8 @@ function PagedBoard({
   const scheduleCount = Math.max(1, totalSchedulePages);
   const frequentSlideIndex = scheduleCount;
   const creditsSlideIndex = scheduleCount + 1;
-  // Strict auto rotation: cycle ONLY through [Timetable Page 1..N, Frequent Services Slide]
-  const totalSlides = scheduleCount + 1;
+  // Full auto rotation: [Timetable Page 1..N, Frequent Services Slide, Regular Credits Slide]
+  const totalSlides = scheduleCount + 2;
   const [index, setIndex] = useState(0);
   const [hidden, setHidden] = useState(false);
   const [deadline, setDeadline] = useState<number | null>(null);
@@ -301,7 +301,7 @@ function PagedBoard({
   );
   const slideIndex = clampPage(index, totalSlides);
   const isFrequentSlide = tvHold.mode === 'frequent' || slideIndex === frequentSlideIndex;
-  const isCreditsSlide = tvHold.mode === 'credits';
+  const isCreditsSlide = tvHold.mode === 'credits' || slideIndex === creditsSlideIndex;
   const page = (isFrequentSlide || isCreditsSlide) ? 0 : clampPage(slideIndex, scheduleCount);
   const currentRows = pages[page] ?? [];
   const targetSlots = TV_ROWS_PER_PAGE;
@@ -320,7 +320,7 @@ function PagedBoard({
   // When switching back to auto, reset immediately to Page 1 of the timetable.
   useEffect(() => {
     if (tvHold.mode === 'credits') {
-      setIndex(0);
+      setIndex(creditsSlideIndex);
       setHidden(false);
     } else if (tvHold.mode === 'frequent') {
       setIndex(frequentSlideIndex);
@@ -333,7 +333,7 @@ function PagedBoard({
       setIndex(0);
       setHidden(false);
     }
-  }, [tvHold.mode, tvHold.page, tvHold.updatedAt, scheduleCount, frequentSlideIndex]);
+  }, [tvHold.mode, tvHold.page, tvHold.updatedAt, scheduleCount, frequentSlideIndex, creditsSlideIndex]);
 
   // Handle slide rotation timer (only when tvHold.mode is 'auto')
   useLayoutEffect(() => {
@@ -365,10 +365,10 @@ function PagedBoard({
   }, [totalSlides, slideIndex, fade, display.dwellSeconds, tvHold.mode, tvHold.updatedAt]);
   useEffect(() => {
     const img = new Image();
-    img.src = './credits-slide.webp';
+    img.src = '/tv/credits-slide.webp';
     img.decode?.().catch(() => {});
     const imgPng = new Image();
-    imgPng.src = './credits-slide.png';
+    imgPng.src = '/tv/credits-slide.png';
     imgPng.decode?.().catch(() => {});
   }, []);
   return (
