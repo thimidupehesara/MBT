@@ -30,6 +30,27 @@ See [AGENTS.md](../AGENTS.md) for the handover, owner items, branch status and d
 | Fix Ceremony Slides TV Sync, Bust SW Cache & Clean Up Admin Buttons             | Done    |
 | Restore Regular Credits Slide to Normal TV Rotation & Fix Ceremony Hold Slides | Done    |
 | Audit & Setup Standalone "MTBA" PWA for PWABuilder                              | Done    |
+| Bundle & Deploy MTBA Admin APK for Admin Dashboard Download                     | Done    |
+
+## Done
+- [DONE] Bundle & Deploy MTBA Admin APK for Admin Dashboard Download:
+  - 1. Verified MTBA Admin APK Source:
+    - Confirmed `apps/admin/public/downloads/mtba-admin.apk` exists and is non-empty (1,263,662 bytes).
+  - 2. Asset Assembly & Route Optimization:
+    - Updated `scripts/assemble-assets.ts` to copy `mtba-admin.apk` to `workers/api/public/downloads/mtba-admin.apk` with file size logging.
+    - Updated `workers/api/src/index.ts` to normalize requests to `/downloads/mtba-admin.apk`, handle `HEAD` cleanly with null body, and set headers:
+      - `Content-Type: application/vnd.android.package-archive`
+      - `Content-Disposition: attachment; filename="mtba-admin.apk"`
+      - `Cache-Control: public, max-age=3600`
+  - 3. Admin Dashboard Detection:
+    - Confirmed `apps/admin/src/App.tsx` performs `HEAD /downloads/mtba-admin.apk`, detects 200 OK, and activates the "Download MTBA Admin APK" button in both the navigation drawer and the Staff & Users section.
+  - 4. Testing & Typecheck:
+    - Added unit test in `apps/admin/src/__tests__/adminPwa.test.ts` verifying `mtba-admin.apk` binary presence and file size.
+    - All 22 test suites and 268/268 tests passing (`npm test`).
+    - Monorepo typecheck and backend `npx tsc --noEmit` clean (0 errors).
+  - 5. Cloudflare Workers Deployment & Live Verification:
+    - Assembled and deployed live to Cloudflare Workers (Version ID `c41d2c1d-97ee-4b19-9217-ab6311e1a802`).
+    - Verified live `HEAD` and `GET` requests on `https://mahiyanganaya-bus.mahiyanganaya-bus.workers.dev/downloads/mtba-admin.apk` return `HTTP 200 OK` with exact byte size `1,263,662 bytes` and `Content-Type: application/vnd.android.package-archive`.
 
 ## Done
 - [DONE] Audit & Setup Standalone "MTBA" PWA for PWABuilder:

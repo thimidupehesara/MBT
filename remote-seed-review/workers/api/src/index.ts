@@ -1340,12 +1340,14 @@ async function route(request: Request, env: Env): Promise<Response> {
     path === '/admin/downloads/mtba-admin.apk' ||
     path === '/admin/mtba-admin.apk'
   ) {
-    const assetResponse = await env.ASSETS.fetch(request);
+    const downloadUrl = new URL('/downloads/mtba-admin.apk', request.url);
+    const assetRequest = new Request(downloadUrl.toString(), request);
+    const assetResponse = await env.ASSETS.fetch(assetRequest);
     const headers = new Headers(assetResponse.headers);
     headers.set('Content-Type', 'application/vnd.android.package-archive');
     headers.set('Content-Disposition', 'attachment; filename="mtba-admin.apk"');
     headers.set('Cache-Control', 'public, max-age=3600');
-    return new Response(assetResponse.body, {
+    return new Response(request.method === 'HEAD' ? null : assetResponse.body, {
       status: assetResponse.status,
       headers,
     });
