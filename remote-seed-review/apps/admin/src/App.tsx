@@ -3994,15 +3994,13 @@ export function App() {
               className={`p-5 rounded-2xl border shadow-xl flex items-center justify-between gap-4 ${
                 tvHoldState.mode === 'auto'
                   ? 'bg-emerald-950/40 border-emerald-700/60 text-emerald-200'
-                  : tvHoldState.mode === 'frequent'
-                    ? 'bg-amber-950/40 border-amber-700/60 text-amber-200'
-                    : tvHoldState.mode === 'ceremony_logos'
-                      ? 'bg-purple-950/40 border-purple-700/60 text-purple-200'
-                      : tvHoldState.mode === 'ceremony_qr'
-                        ? 'bg-indigo-950/40 border-indigo-700/60 text-indigo-200'
-                        : tvHoldState.mode === 'credits'
-                          ? 'bg-blue-950/40 border-blue-700/60 text-blue-200'
-                          : 'bg-blue-950/40 border-blue-700/60 text-blue-200'
+                  : tvHoldState.mode === 'ceremony_logos'
+                    ? 'bg-purple-950/40 border-purple-700/60 text-purple-200'
+                    : tvHoldState.mode === 'ceremony_qr'
+                      ? 'bg-indigo-950/40 border-indigo-700/60 text-indigo-200'
+                      : tvHoldState.mode === 'frequent'
+                        ? 'bg-amber-950/40 border-amber-700/60 text-amber-200'
+                        : 'bg-blue-950/40 border-blue-700/60 text-blue-200'
               }`}
             >
               <div className="flex items-center gap-3">
@@ -4012,42 +4010,20 @@ export function App() {
                   <div className="text-lg font-black text-white mt-0.5">
                     {tvHoldState.mode === 'auto'
                       ? 'Auto-Scrolling (10 Seconds Per Page)'
-                      : tvHoldState.mode === 'frequent'
-                        ? 'Frozen on Frequent Services Slide (Every 15 Mins)'
-                        : tvHoldState.mode === 'ceremony_logos'
-                          ? 'Frozen on Logos Only Slide (Ceremony Mode)'
-                          : tvHoldState.mode === 'ceremony_qr'
-                            ? 'Frozen on QR Only Slide (Ceremony Mode)'
-                            : tvHoldState.mode === 'credits'
-                              ? 'Holding: Credits / QR Code Slide'
-                              : `Holding: Page ${tvHoldState.page || 1}`}
+                      : tvHoldState.mode === 'ceremony_logos'
+                        ? 'Frozen on Logos Only Slide (Ceremony Mode)'
+                        : tvHoldState.mode === 'ceremony_qr'
+                          ? 'Frozen on QR Only Slide (Ceremony Mode)'
+                          : tvHoldState.mode === 'frequent'
+                            ? 'Frozen on Frequent Services Slide (Every 15 Mins)'
+                            : `Holding: Page ${tvHoldState.page || 1}`}
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Hold Actions */}
+            {/* Hold Actions — Exactly 5 Hold Cards + 1 Resume Card */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Hold Frequent Services */}
-              <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-3">
-                <div className="font-bold text-white text-sm">Hold on Frequent Services Slide</div>
-                <p className="text-xs text-slate-400">
-                  Freezes the live TV display on the 15-minute frequent departures slide (Badulla, Kandy, Sacred City).
-                </p>
-                <button
-                  type="button"
-                  disabled={tvHoldSaving || tvHoldState.mode === 'frequent'}
-                  onClick={() => handleSetTvHold('frequent')}
-                  className={`w-full py-2.5 rounded-xl font-bold text-xs shadow transition active:scale-95 disabled:opacity-50 ${
-                    tvHoldState.mode === 'frequent'
-                      ? 'bg-amber-950/60 border border-amber-500/60 text-amber-300 cursor-not-allowed opacity-90'
-                      : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/20'
-                  }`}
-                >
-                  {tvHoldState.mode === 'frequent' ? 'Active: Frozen on Frequent Services' : 'Hold Frequent Services Slide'}
-                </button>
-              </div>
-
               {/* Card 1 — Hold Logos Only Slide */}
               <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-3">
                 <div className="font-bold text-white text-sm flex items-center gap-2">
@@ -4094,9 +4070,35 @@ export function App() {
                 </button>
               </div>
 
-              {/* Hold Page 1 */}
+              {/* Card 3 — Hold Frequent Services */}
               <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-3">
-                <div className="font-bold text-white text-sm">Hold on Page 1</div>
+                <div className="font-bold text-white text-sm flex items-center gap-2">
+                  <span>🚌</span>
+                  <span>Hold on Frequent Services Slide</span>
+                </div>
+                <p className="text-xs text-slate-400">
+                  Freezes the live TV display on the 15-minute frequent departures slide (Badulla, Kandy, Sacred City).
+                </p>
+                <button
+                  type="button"
+                  disabled={tvHoldSaving || tvHoldState.mode === 'frequent'}
+                  onClick={() => handleSetTvHold('frequent')}
+                  className={`w-full py-2.5 rounded-xl font-bold text-xs shadow transition active:scale-95 disabled:opacity-50 ${
+                    tvHoldState.mode === 'frequent'
+                      ? 'bg-amber-950/60 border border-amber-500/60 text-amber-300 cursor-not-allowed opacity-90'
+                      : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/20'
+                  }`}
+                >
+                  {tvHoldState.mode === 'frequent' ? 'Active: Frozen on Frequent Services' : 'Hold Frequent Services Slide'}
+                </button>
+              </div>
+
+              {/* Card 4 — Hold Page 1 */}
+              <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-3">
+                <div className="font-bold text-white text-sm flex items-center gap-2">
+                  <span>📄</span>
+                  <span>Hold on Page 1</span>
+                </div>
                 <p className="text-xs text-slate-400">
                   Freezes the live timetable on the very first page of upcoming departures.
                 </p>
@@ -4116,9 +4118,12 @@ export function App() {
                 </button>
               </div>
 
-              {/* Hold Specific Page */}
+              {/* Card 5 — Hold Specific Page */}
               <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-3">
-                <div className="font-bold text-white text-sm">Hold on Page #</div>
+                <div className="font-bold text-white text-sm flex items-center gap-2">
+                  <span>🔢</span>
+                  <span>Hold on Page #</span>
+                </div>
                 <p className="text-xs text-slate-400">
                   Enter a specific page number to keep on screen.
                 </p>
@@ -4148,11 +4153,14 @@ export function App() {
                 </div>
               </div>
 
-              {/* Resume Auto-Scroll */}
+              {/* Card 6 — Resume Auto-Scroll */}
               <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-3 md:col-span-2">
-                <div className="font-bold text-white text-sm">Resume Normal Auto-Rotation</div>
+                <div className="font-bold text-white text-sm flex items-center gap-2">
+                  <span>▶️</span>
+                  <span>Resume Normal Auto-Rotation</span>
+                </div>
                 <p className="text-xs text-slate-400">
-                  Restores normal 10-second automatic page cycling through all schedule pages.
+                  Restores normal 10-second automatic page cycling through all timetable pages and Frequent Services (excluding ceremony slides).
                 </p>
                 <button
                   type="button"

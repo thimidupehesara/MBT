@@ -27,6 +27,37 @@ See [AGENTS.md](../AGENTS.md) for the handover, owner items, branch status and d
 | Replace Cramped Mobile Footer Install Buttons with Single "Get the App" Button & Dedicated View | Done    |
 | Audit Mobile App Isolation & Standalone MTBA Admin PWA for PWABuilder           | Done    |
 | Custom Ceremony Slides (Logos Only & QR Only) with TV & Admin Controls          | Done    |
+| Fix Ceremony Slides TV Sync, Bust SW Cache & Clean Up Admin Buttons             | Done    |
+
+## Done
+- [DONE] Fix Ceremony Slides TV Sync, Bust SW Cache & Clean Up Admin Buttons:
+  - 1. Fixed Root-Cause Mode Sanitization Bug in `apps/tv`:
+    - Fixed line 132 in `apps/tv/src/hooks/useAutoReloadOnDeploy.ts` which was missing `mode === 'ceremony_logos' || mode === 'ceremony_qr'`, causing incoming ceremony hold modes from `/tv/version.json` to be dropped.
+    - Updated image paths to explicit `/tv/logos-only.png` and `/tv/qr-only.png` with `/tv/logos-only.jpg` and `/tv/qr-only.jpg` fallbacks.
+    - Set full-screen container styling to `z-index: 999999` and `#0B1120` background with `object-fit: contain`.
+    - Switched version and clock sync fetches in `clockSync.ts` and `useAutoReloadOnDeploy.ts` to `/tv/version.json` so `/tv` and `/tv/` work identically.
+  - 2. Service Worker Cache Busting & Network-First for TV (`apps/tv/public/sw.js` & `main.tsx`):
+    - Bumped cache to `mahiyanganaya-tv-v7` and updated `activate` handler to purge all older `mahiyanganaya-tv-*` caches automatically.
+    - Implemented Network-First with cache fallback for `index.html`, scripts (`.js`), and styles (`.css`) so Android TV boxes and browsers immediately receive new releases without manual cache clearing.
+    - Registered `/tv/sw.js` with explicit scope `{ scope: '/tv/' }` in `apps/tv/src/main.tsx`.
+  - 3. Backend TV Hold Route Alias & Trailing Slash Support (`workers/api/src/index.ts`):
+    - Added `/api/tv-hold` as an alias to `/api/admin/tv-hold` for both GET and POST.
+    - Added route handler for `/tv` alongside `/tv/` and `/tv/index.html` with `Cache-Control: no-cache, no-store, must-revalidate`.
+  - 4. Admin TV Presentation Control Clean-up (`apps/admin/src/App.tsx`):
+    - Cleaned up TV Presentation Control to have **strictly 5 hold cards + 1 resume card** in exact requested order:
+      1. `Hold Logos Only Slide` (mode: `ceremony_logos`)
+      2. `Hold QR Only Slide` (mode: `ceremony_qr`)
+      3. `Hold on Frequent Services Slide` (mode: `frequent`)
+      4. `Hold on Page 1` (mode: `page`, `page: 1`)
+      5. `Hold on Page #` (mode: `page`, custom page number)
+      6. `Resume Normal Auto-Rotation` (mode: `auto`)
+    - Removed old/duplicate Credits slide controls from presentation view.
+  - 5. Verification & Deployment:
+    - Passed all 22 test suites and 267/267 unit and integration tests (`npm test`).
+    - Passed TypeScript verification with 0 errors (`npm run typecheck` and `npx tsc --noEmit`).
+    - Assembled assets and deployed live to Cloudflare Workers (Version ID `569e47d4-8dc9-40a2-a158-d9d01a62be50`).
+    - Verified live HTTP 200 responses on `/tv/version.json`, `/tv/logos-only.png`, `/tv/qr-only.png`, `/tv/sw.js`, `/tv`, and `/tv/`.
+    - Confirmed live `GET /tv/version.json` returns `mode: 'ceremony_qr'` payload without sanitization.
 
 ## Done
 - [DONE] Custom Ceremony Slides (Logos Only & QR Only) with TV & Admin Controls:

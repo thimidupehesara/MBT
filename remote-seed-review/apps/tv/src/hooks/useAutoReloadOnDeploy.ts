@@ -91,7 +91,7 @@ export function useAutoReloadOnDeploy() {
       const timeoutId = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
       try {
-        const response = await fetch(`./version.json?t=${Date.now()}`, {
+        const response = await fetch(`/tv/version.json?t=${Date.now()}`, {
           cache: 'no-store',
           signal: controller.signal,
           headers: {
@@ -133,7 +133,9 @@ export function useAutoReloadOnDeploy() {
             mode === 'auto' ||
             mode === 'credits' ||
             mode === 'frequent' ||
-            mode === 'page'
+            mode === 'page' ||
+            mode === 'ceremony_logos' ||
+            mode === 'ceremony_qr'
           ) {
             const freshHold: TvHoldState = {
               mode,

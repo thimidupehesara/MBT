@@ -387,11 +387,11 @@ function PagedBoard({
           aria-label="Credits"
         >
           <img
-            src="./credits-slide.webp"
+            src="/tv/credits-slide.webp"
             onError={(e) => {
               const target = e.currentTarget;
               if (!target.src.endsWith('credits-slide.png')) {
-                target.src = './credits-slide.png';
+                target.src = '/tv/credits-slide.png';
               }
             }}
             alt="Credits"
@@ -579,16 +579,16 @@ export default function App() {
 
   useEffect(() => {
     const imgLogos = new Image();
-    imgLogos.src = './logos-only.png';
+    imgLogos.src = '/tv/logos-only.png';
     imgLogos.decode?.().catch(() => {});
     const imgQr = new Image();
-    imgQr.src = './qr-only.png';
+    imgQr.src = '/tv/qr-only.png';
     imgQr.decode?.().catch(() => {});
     const img = new Image();
-    img.src = './credits-slide.webp';
+    img.src = '/tv/credits-slide.webp';
     img.decode?.().catch(() => {});
     const imgPng = new Image();
-    imgPng.src = './credits-slide.png';
+    imgPng.src = '/tv/credits-slide.png';
     imgPng.decode?.().catch(() => {});
   }, []);
 
@@ -611,19 +611,19 @@ export default function App() {
             alignItems: 'center',
             justifyContent: 'center',
             overflow: 'hidden',
-            zIndex: 100000,
+            zIndex: 999999,
           }}
           role="region"
           aria-label={isCeremonyLogos ? 'Logos Only Slide' : 'QR Only Slide'}
         >
           <img
-            src={isCeremonyLogos ? './logos-only.png' : './qr-only.png'}
+            src={isCeremonyLogos ? '/tv/logos-only.png' : '/tv/qr-only.png'}
             onError={(e) => {
               const target = e.currentTarget;
               if (isCeremonyLogos && !target.src.endsWith('.jpg')) {
-                target.src = './logos-only.jpg';
+                target.src = '/tv/logos-only.jpg';
               } else if (isCeremonyQr && !target.src.endsWith('.jpg')) {
-                target.src = './qr-only.jpg';
+                target.src = '/tv/qr-only.jpg';
               }
             }}
             alt={isCeremonyLogos ? 'Logos Only Slide' : 'QR Only Slide'}

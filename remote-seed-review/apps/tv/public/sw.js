@@ -1,14 +1,14 @@
-const CACHE_NAME = 'mahiyanganaya-tv-v5';
+const CACHE_NAME = 'mahiyanganaya-tv-v7';
 const PRECACHE_URLS = [
-  './',
-  './index.html',
-  './credits-slide.webp',
-  './credits-slide.png',
-  './logos-only.png',
-  './qr-only.png',
-  './manifest.webmanifest',
-  './icon-192.png',
-  './icon-512.png',
+  '/tv/',
+  '/tv/index.html',
+  '/tv/credits-slide.webp',
+  '/tv/credits-slide.png',
+  '/tv/logos-only.png',
+  '/tv/qr-only.png',
+  '/tv/manifest.webmanifest',
+  '/tv/icon-192.png',
+  '/tv/icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -64,48 +64,42 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation requests: Network-First with Cache Fallback (with 2.5s network timeout on cold boot)
-  if (event.request.mode === 'navigate') {
+  // Navigation (HTML), scripts (.js), and stylesheets (.css):
+  // Network-First with Cache Fallback so live code updates immediately upon deployment
+  const isCodeOrMarkup =
+    event.request.mode === 'navigate' ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.css');
+
+  if (isCodeOrMarkup) {
     event.respondWith(
-      new Promise((resolve) => {
-        let finished = false;
-        const fallbackToCache = async () => {
-          if (finished) return;
-          finished = true;
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return response;
+        })
+        .catch(async () => {
           const cached = await caches.match(event.request);
-          if (cached) return resolve(cached);
-          const indexCached =
-            (await caches.match('./index.html')) ||
-            (await caches.match('./')) ||
-            (await caches.match('/tv/index.html')) ||
-            (await caches.match('/tv/'));
-          if (indexCached) return resolve(indexCached);
-          resolve(fetch(event.request));
-        };
-
-        const timer = setTimeout(fallbackToCache, 2500);
-
-        fetch(event.request)
-          .then((response) => {
-            if (finished) return;
-            finished = true;
-            clearTimeout(timer);
-            if (response && response.status === 200) {
-              const clone = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-            }
-            resolve(response);
-          })
-          .catch(() => {
-            clearTimeout(timer);
-            fallbackToCache();
-          });
-      }),
+          if (cached) return cached;
+          if (event.request.mode === 'navigate') {
+            const indexCached =
+              (await caches.match('/tv/index.html')) ||
+              (await caches.match('/tv/')) ||
+              (await caches.match('./index.html')) ||
+              (await caches.match('./'));
+            if (indexCached) return indexCached;
+          }
+          return new Response('Network offline and asset not cached', { status: 503 });
+        }),
     );
     return;
   }
 
-  // Static TV assets (.js, .css, .png, .woff2, .woff, .svg, etc.):
+  // Static TV assets (images, fonts, etc.):
   // Cache-First with Background Revalidation
   event.respondWith(
     caches.match(event.request).then((cached) => {
