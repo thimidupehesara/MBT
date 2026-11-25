@@ -29,6 +29,27 @@ See [AGENTS.md](../AGENTS.md) for the handover, owner items, branch status and d
 | Custom Ceremony Slides (Logos Only & QR Only) with TV & Admin Controls          | Done    |
 | Fix Ceremony Slides TV Sync, Bust SW Cache & Clean Up Admin Buttons             | Done    |
 | Restore Regular Credits Slide to Normal TV Rotation & Fix Ceremony Hold Slides | Done    |
+| Audit & Setup Standalone "MTBA" PWA for PWABuilder                              | Done    |
+
+## Done
+- [DONE] Audit & Setup Standalone "MTBA" PWA for PWABuilder:
+  - 1. Verified Complete Commuter APK Removal & Mobile App Isolation:
+    - Confirmed `apps/admin/src/App.tsx` has zero links to commuter `MTB` APK. Dedicated download path `/downloads/mtba-admin.apk` only displays when the file exists via HEAD request check.
+    - Confirmed `apps/mobile` (`src/App.tsx`, `index.html`, `manifest.webmanifest`, `sw.js`) contains zero references or routes to `/admin`.
+  - 2. Verified Admin Web Manifest (`apps/admin/public/manifest.webmanifest`):
+    - Configured with `name: "MTBA - Mahiyanganaya Bus Admin"`, `short_name: "MTBA"`, `id: "/admin/"`, `start_url: "/admin/"`, `scope: "/admin/"`, `display: "standalone"`, `theme_color: "#0B1120"`, `background_color: "#0B1120"`, and 192x192 & 512x512 icons.
+  - 3. Verified Distinct Admin Icons (`apps/admin/public/icons/`):
+    - Verified `icon-192.png` (5.5 KB) and `icon-512.png` (17.3 KB) distinct gold shield icons with "MTBA" lettering.
+  - 4. Verified HTML Link Tags (`apps/admin/index.html`):
+    - Confirmed `<link rel="manifest" href="/admin/manifest.webmanifest" />`, `<meta name="theme-color" content="#0B1120" />`, and `<link rel="apple-touch-icon" href="/admin/icons/icon-192.png" />`.
+  - 5. Verified Scoped Service Worker (`apps/admin/public/sw.js`):
+    - Confirmed scope `/admin/`, cache name `mtba-admin-v1`, network-first strategy, and strict cache bypass for `/api/*` and `/cdn-cgi/*`.
+  - 6. Verified Test Suite & Typecheck:
+    - Passed all 6 tests in `apps/admin/src/__tests__/adminPwa.test.ts`.
+    - Passed all 22 test suites and 267/267 tests (`npm test`).
+    - Passed TypeScript verification with 0 errors (`npm run typecheck` and backend `npx tsc --noEmit`).
+  - 7. Cloudflare Access PWABuilder Readiness:
+    - Documented edge Cloudflare Access 302 redirect behavior for external crawlers and provided clear bypass instructions for PWABuilder APK packaging.
 
 ## Done
 - [DONE] Restore Regular Credits Slide to Normal TV Rotation & Fix Ceremony Hold Slides:
