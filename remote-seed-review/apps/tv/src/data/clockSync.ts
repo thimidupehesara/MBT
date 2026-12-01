@@ -178,7 +178,7 @@ export async function probeServerTime(): Promise<boolean> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 5000);
   try {
-    const res = await fetch(`./version.json?t=${Date.now()}`, {
+    const res = await fetch(`/tv/version.json?t=${Date.now()}`, {
       cache: 'no-store',
       signal: controller.signal,
       headers: {

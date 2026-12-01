@@ -408,13 +408,13 @@ async function staff(request: Request, env: Env, path: string): Promise<Response
       .run();
     return ok({ ok: true, reloadNonce: nonce });
   }
-  if (path === '/api/admin/tv-hold' && method === 'GET') {
+  if ((path === '/api/admin/tv-hold' || path === '/api/tv-hold') && method === 'GET') {
     const tvHold = await getTvHoldSetting(env.DB);
     const res = ok({ ok: true, tvHold });
     res.headers.set('Cache-Control', 'no-store');
     return res;
   }
-  if (path === '/api/admin/tv-hold' && method === 'POST') {
+  if ((path === '/api/admin/tv-hold' || path === '/api/tv-hold') && method === 'POST') {
     requireAdmin(user);
     const body = object(await readJson(request));
     const rawMode = String(body['mode'] ?? '').trim().toLowerCase();
@@ -1289,7 +1289,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       { status: 200, headers },
     );
   }
-  if (path === '/tv/' || path === '/tv/index.html') {
+  if (path === '/tv' || path === '/tv/' || path === '/tv/index.html') {
     const assetResponse = await env.ASSETS.fetch(request);
     const headers = new Headers(assetResponse.headers);
     headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -1340,12 +1340,14 @@ async function route(request: Request, env: Env): Promise<Response> {
     path === '/admin/downloads/mtba-admin.apk' ||
     path === '/admin/mtba-admin.apk'
   ) {
-    const assetResponse = await env.ASSETS.fetch(request);
+    const downloadUrl = new URL('/downloads/mtba-admin.apk', request.url);
+    const assetRequest = new Request(downloadUrl.toString(), request);
+    const assetResponse = await env.ASSETS.fetch(assetRequest);
     const headers = new Headers(assetResponse.headers);
     headers.set('Content-Type', 'application/vnd.android.package-archive');
     headers.set('Content-Disposition', 'attachment; filename="mtba-admin.apk"');
     headers.set('Cache-Control', 'public, max-age=3600');
-    return new Response(assetResponse.body, {
+    return new Response(request.method === 'HEAD' ? null : assetResponse.body, {
       status: assetResponse.status,
       headers,
     });

@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { cpSync, mkdirSync, writeFileSync, rmSync, existsSync, statSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -28,6 +28,7 @@ mkdirSync(downloadsTarget, { recursive: true });
 const mtbaApkSource = resolve(root, 'apps/admin/public/downloads/mtba-admin.apk');
 if (existsSync(mtbaApkSource)) {
   cpSync(mtbaApkSource, resolve(downloadsTarget, 'mtba-admin.apk'), { force: true });
+  console.log(`Copied mtba-admin.apk to workers/api/public/downloads/mtba-admin.apk (${statSync(mtbaApkSource).size} bytes).`);
 }
 
 writeFileSync(

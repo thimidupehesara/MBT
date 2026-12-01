@@ -73,4 +73,11 @@ describe('MTBA Admin PWA & Commuter Isolation', () => {
     expect(appTsx).toContain('mtba-admin.apk');
     expect(appTsx).toContain('MTBA Admin App');
   });
+
+  it('verifies mtba-admin.apk exists and is a valid non-empty APK binary', () => {
+    const apkPath = path.resolve(adminRoot, 'public/downloads/mtba-admin.apk');
+    expect(fs.existsSync(apkPath)).toBe(true);
+    const stat = fs.statSync(apkPath);
+    expect(stat.size).toBeGreaterThan(1_000_000); // ~1.26 MB
+  });
 });

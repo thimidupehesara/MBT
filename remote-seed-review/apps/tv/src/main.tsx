@@ -11,7 +11,7 @@ import './index.css';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch((err) => {
+    navigator.serviceWorker.register('/tv/sw.js', { scope: '/tv/' }).catch((err) => {
       console.warn('TV Service Worker registration failed:', err);
     });
   });

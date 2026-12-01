@@ -27,6 +27,104 @@ See [AGENTS.md](../AGENTS.md) for the handover, owner items, branch status and d
 | Replace Cramped Mobile Footer Install Buttons with Single "Get the App" Button & Dedicated View | Done    |
 | Audit Mobile App Isolation & Standalone MTBA Admin PWA for PWABuilder           | Done    |
 | Custom Ceremony Slides (Logos Only & QR Only) with TV & Admin Controls          | Done    |
+| Fix Ceremony Slides TV Sync, Bust SW Cache & Clean Up Admin Buttons             | Done    |
+| Restore Regular Credits Slide to Normal TV Rotation & Fix Ceremony Hold Slides | Done    |
+| Audit & Setup Standalone "MTBA" PWA for PWABuilder                              | Done    |
+| Bundle & Deploy MTBA Admin APK for Admin Dashboard Download                     | Done    |
+
+## Done
+- [DONE] Bundle & Deploy MTBA Admin APK for Admin Dashboard Download:
+  - 1. Verified MTBA Admin APK Source:
+    - Confirmed `apps/admin/public/downloads/mtba-admin.apk` exists and is non-empty (1,263,662 bytes).
+  - 2. Asset Assembly & Route Optimization:
+    - Updated `scripts/assemble-assets.ts` to copy `mtba-admin.apk` to `workers/api/public/downloads/mtba-admin.apk` with file size logging.
+    - Updated `workers/api/src/index.ts` to normalize requests to `/downloads/mtba-admin.apk`, handle `HEAD` cleanly with null body, and set headers:
+      - `Content-Type: application/vnd.android.package-archive`
+      - `Content-Disposition: attachment; filename="mtba-admin.apk"`
+      - `Cache-Control: public, max-age=3600`
+  - 3. Admin Dashboard Detection:
+    - Confirmed `apps/admin/src/App.tsx` performs `HEAD /downloads/mtba-admin.apk`, detects 200 OK, and activates the "Download MTBA Admin APK" button in both the navigation drawer and the Staff & Users section.
+  - 4. Testing & Typecheck:
+    - Added unit test in `apps/admin/src/__tests__/adminPwa.test.ts` verifying `mtba-admin.apk` binary presence and file size.
+    - All 22 test suites and 268/268 tests passing (`npm test`).
+    - Monorepo typecheck and backend `npx tsc --noEmit` clean (0 errors).
+  - 5. Cloudflare Workers Deployment & Live Verification:
+    - Assembled and deployed live to Cloudflare Workers (Version ID `c41d2c1d-97ee-4b19-9217-ab6311e1a802`).
+    - Verified live `HEAD` and `GET` requests on `https://mahiyanganaya-bus.mahiyanganaya-bus.workers.dev/downloads/mtba-admin.apk` return `HTTP 200 OK` with exact byte size `1,263,662 bytes` and `Content-Type: application/vnd.android.package-archive`.
+
+## Done
+- [DONE] Audit & Setup Standalone "MTBA" PWA for PWABuilder:
+  - 1. Verified Complete Commuter APK Removal & Mobile App Isolation:
+    - Confirmed `apps/admin/src/App.tsx` has zero links to commuter `MTB` APK. Dedicated download path `/downloads/mtba-admin.apk` only displays when the file exists via HEAD request check.
+    - Confirmed `apps/mobile` (`src/App.tsx`, `index.html`, `manifest.webmanifest`, `sw.js`) contains zero references or routes to `/admin`.
+  - 2. Verified Admin Web Manifest (`apps/admin/public/manifest.webmanifest`):
+    - Configured with `name: "MTBA - Mahiyanganaya Bus Admin"`, `short_name: "MTBA"`, `id: "/admin/"`, `start_url: "/admin/"`, `scope: "/admin/"`, `display: "standalone"`, `theme_color: "#0B1120"`, `background_color: "#0B1120"`, and 192x192 & 512x512 icons.
+  - 3. Verified Distinct Admin Icons (`apps/admin/public/icons/`):
+    - Verified `icon-192.png` (5.5 KB) and `icon-512.png` (17.3 KB) distinct gold shield icons with "MTBA" lettering.
+  - 4. Verified HTML Link Tags (`apps/admin/index.html`):
+    - Confirmed `<link rel="manifest" href="/admin/manifest.webmanifest" />`, `<meta name="theme-color" content="#0B1120" />`, and `<link rel="apple-touch-icon" href="/admin/icons/icon-192.png" />`.
+  - 5. Verified Scoped Service Worker (`apps/admin/public/sw.js`):
+    - Confirmed scope `/admin/`, cache name `mtba-admin-v1`, network-first strategy, and strict cache bypass for `/api/*` and `/cdn-cgi/*`.
+  - 6. Verified Test Suite & Typecheck:
+    - Passed all 6 tests in `apps/admin/src/__tests__/adminPwa.test.ts`.
+    - Passed all 22 test suites and 267/267 tests (`npm test`).
+    - Passed TypeScript verification with 0 errors (`npm run typecheck` and backend `npx tsc --noEmit`).
+  - 7. Cloudflare Access PWABuilder Readiness:
+    - Documented edge Cloudflare Access 302 redirect behavior for external crawlers and provided clear bypass instructions for PWABuilder APK packaging.
+
+## Done
+- [DONE] Restore Regular Credits Slide to Normal TV Rotation & Fix Ceremony Hold Slides:
+  - 1. Restored Regular Credits Slide to Automatic Slideshow Rotation (`apps/tv/src/App.tsx`):
+    - Configured `totalSlides = scheduleCount + 2` in `auto` mode.
+    - Set `frequentSlideIndex = scheduleCount` and `creditsSlideIndex = scheduleCount + 1`.
+    - Set `isFrequentSlide = (tvHold.mode === 'frequent') || (slideIndex === frequentSlideIndex)`.
+    - Set `isCreditsSlide = (tvHold.mode === 'credits') || (slideIndex === creditsSlideIndex)`.
+    - Normal `auto` loop now cycles through: `[Timetable Page 1..N, Frequent Services Slide, Regular Credits Slide]` and then cleanly loops back to `Page 1`.
+    - Ceremony slides (`logos-only.png` and `qr-only.png`) remain strictly excluded from auto rotation, displayed only when held on demand (`ceremony_logos` or `ceremony_qr`).
+    - When switching from hold modes back to `auto`, immediately resets to Timetable Page 1 (`setIndex(0)`).
+    - Image preloads updated to `/tv/credits-slide.webp` and `/tv/credits-slide.png`.
+  - 2. Service Worker Cache Bump (`apps/tv/public/sw.js`):
+    - Bumped Service Worker cache name to `mahiyanganaya-tv-v8` to delete older caches and claim clients immediately.
+  - 3. Admin Card Copy Refinement (`apps/admin/src/App.tsx`):
+    - Updated Resume Normal Auto-Rotation card description to reflect that the cycle includes timetable pages, Frequent Services, and Regular Credits.
+  - 4. Unit Test Suite (`apps/tv/src/__tests__/frequentSlide.test.ts`):
+    - Updated tests to verify full 3-part sequence `[Pages 1..N] -> Frequent Services -> Regular Credits -> Page 1` with `totalSlides = scheduleCount + 2`.
+    - Verified single-page schedules and target index mappings.
+  - 5. Verification & Live Deployment:
+    - Ran `npm test`: all 22 test files and 267/267 tests passed.
+    - Ran `npm run typecheck` and backend `npx tsc --noEmit`: 0 errors.
+    - Assembled and deployed to Cloudflare Workers (Version ID `d195cc2e-12bc-4322-9c9f-b0fbbf4c1e20`).
+    - Verified live HTTP 200 responses on `/tv/version.json`, `/tv/sw.js` (`mahiyanganaya-tv-v8`), `/tv/logos-only.png`, `/tv/qr-only.png`, and `/tv/credits-slide.webp`.
+
+## Done
+- [DONE] Fix Ceremony Slides TV Sync, Bust SW Cache & Clean Up Admin Buttons:
+  - 1. Fixed Root-Cause Mode Sanitization Bug in `apps/tv`:
+    - Fixed line 132 in `apps/tv/src/hooks/useAutoReloadOnDeploy.ts` which was missing `mode === 'ceremony_logos' || mode === 'ceremony_qr'`, causing incoming ceremony hold modes from `/tv/version.json` to be dropped.
+    - Updated image paths to explicit `/tv/logos-only.png` and `/tv/qr-only.png` with `/tv/logos-only.jpg` and `/tv/qr-only.jpg` fallbacks.
+    - Set full-screen container styling to `z-index: 999999` and `#0B1120` background with `object-fit: contain`.
+    - Switched version and clock sync fetches in `clockSync.ts` and `useAutoReloadOnDeploy.ts` to `/tv/version.json` so `/tv` and `/tv/` work identically.
+  - 2. Service Worker Cache Busting & Network-First for TV (`apps/tv/public/sw.js` & `main.tsx`):
+    - Bumped cache to `mahiyanganaya-tv-v7` and updated `activate` handler to purge all older `mahiyanganaya-tv-*` caches automatically.
+    - Implemented Network-First with cache fallback for `index.html`, scripts (`.js`), and styles (`.css`) so Android TV boxes and browsers immediately receive new releases without manual cache clearing.
+    - Registered `/tv/sw.js` with explicit scope `{ scope: '/tv/' }` in `apps/tv/src/main.tsx`.
+  - 3. Backend TV Hold Route Alias & Trailing Slash Support (`workers/api/src/index.ts`):
+    - Added `/api/tv-hold` as an alias to `/api/admin/tv-hold` for both GET and POST.
+    - Added route handler for `/tv` alongside `/tv/` and `/tv/index.html` with `Cache-Control: no-cache, no-store, must-revalidate`.
+  - 4. Admin TV Presentation Control Clean-up (`apps/admin/src/App.tsx`):
+    - Cleaned up TV Presentation Control to have **strictly 5 hold cards + 1 resume card** in exact requested order:
+      1. `Hold Logos Only Slide` (mode: `ceremony_logos`)
+      2. `Hold QR Only Slide` (mode: `ceremony_qr`)
+      3. `Hold on Frequent Services Slide` (mode: `frequent`)
+      4. `Hold on Page 1` (mode: `page`, `page: 1`)
+      5. `Hold on Page #` (mode: `page`, custom page number)
+      6. `Resume Normal Auto-Rotation` (mode: `auto`)
+    - Removed old/duplicate Credits slide controls from presentation view.
+  - 5. Verification & Deployment:
+    - Passed all 22 test suites and 267/267 unit and integration tests (`npm test`).
+    - Passed TypeScript verification with 0 errors (`npm run typecheck` and `npx tsc --noEmit`).
+    - Assembled assets and deployed live to Cloudflare Workers (Version ID `569e47d4-8dc9-40a2-a158-d9d01a62be50`).
+    - Verified live HTTP 200 responses on `/tv/version.json`, `/tv/logos-only.png`, `/tv/qr-only.png`, `/tv/sw.js`, `/tv`, and `/tv/`.
+    - Confirmed live `GET /tv/version.json` returns `mode: 'ceremony_qr'` payload without sanitization.
 
 ## Done
 - [DONE] Custom Ceremony Slides (Logos Only & QR Only) with TV & Admin Controls:

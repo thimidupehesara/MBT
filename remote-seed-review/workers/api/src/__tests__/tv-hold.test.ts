@@ -131,6 +131,15 @@ describe('TV Hold & Presentation API', () => {
     expect(getQr.data?.tvHold).toMatchObject({
       mode: 'ceremony_qr',
     });
+
+    // 3. /api/tv-hold alias support
+    const aliasPost = await request('/api/tv-hold', 'POST', { mode: 'ceremony_logos' });
+    expect(aliasPost.res.status).toBe(200);
+    const aliasGet = await request('/api/tv-hold', 'GET');
+    expect(aliasGet.res.status).toBe(200);
+    expect(aliasGet.data?.tvHold).toMatchObject({
+      mode: 'ceremony_logos',
+    });
   });
 
   it('sets mode to page with custom page number', async () => {

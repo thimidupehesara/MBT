@@ -40,14 +40,16 @@ describe('Frequent Departures Slide', () => {
     expect(FREQUENT_SERVICES[2]!.badgeSi).toBe('විනාඩි 15');
   });
 
-  it('rotates correctly in auto mode: [Pages 1..N] -> Frequent Departures -> Page 1', () => {
+  it('rotates correctly in auto mode: [Pages 1..N] -> Frequent Services -> Regular Credits -> Page 1', () => {
     const totalSchedulePages = 4;
     const scheduleCount = Math.max(1, totalSchedulePages);
     const frequentSlideIndex = scheduleCount; // 4
-    const totalSlides = scheduleCount + 1; // 5 (Pages 1..4 + Frequent Departures only)
+    const creditsSlideIndex = scheduleCount + 1; // 5
+    const totalSlides = scheduleCount + 2; // 6 (Pages 1..4 + Frequent Services + Regular Credits)
 
-    expect(totalSlides).toBe(5);
+    expect(totalSlides).toBe(6);
     expect(frequentSlideIndex).toBe(4);
+    expect(creditsSlideIndex).toBe(5);
 
     // Sequence of indices through a full rotation
     const sequence: number[] = [];
@@ -57,21 +59,28 @@ describe('Frequent Departures Slide', () => {
       current = (clampPage(current, totalSlides) + 1) % totalSlides;
     }
 
-    expect(sequence).toEqual([0, 1, 2, 3, 4]);
+    expect(sequence).toEqual([0, 1, 2, 3, 4, 5]);
     // The next advance wraps smoothly back to 0 (Page 1)
     expect(current).toBe(0);
 
     // Classification of each slide index
     for (let i = 0; i < totalSlides; i++) {
       const isFrequent = i === frequentSlideIndex;
-      const isSchedule = !isFrequent;
+      const isCredits = i === creditsSlideIndex;
+      const isSchedule = !isFrequent && !isCredits;
 
       if (i < 4) {
         expect(isSchedule).toBe(true);
         expect(isFrequent).toBe(false);
+        expect(isCredits).toBe(false);
       } else if (i === 4) {
         expect(isSchedule).toBe(false);
         expect(isFrequent).toBe(true);
+        expect(isCredits).toBe(false);
+      } else if (i === 5) {
+        expect(isSchedule).toBe(false);
+        expect(isFrequent).toBe(false);
+        expect(isCredits).toBe(true);
       }
     }
   });
@@ -80,10 +89,12 @@ describe('Frequent Departures Slide', () => {
     const totalSchedulePages = 1;
     const scheduleCount = Math.max(1, totalSchedulePages);
     const frequentSlideIndex = scheduleCount; // 1
-    const totalSlides = scheduleCount + 1; // 2
+    const creditsSlideIndex = scheduleCount + 1; // 2
+    const totalSlides = scheduleCount + 2; // 3
 
-    expect(totalSlides).toBe(2);
+    expect(totalSlides).toBe(3);
     expect(frequentSlideIndex).toBe(1);
+    expect(creditsSlideIndex).toBe(2);
 
     let current = 0;
     // Page 1
@@ -91,6 +102,9 @@ describe('Frequent Departures Slide', () => {
     // Advance -> Frequent Departures
     current = (clampPage(current, totalSlides) + 1) % totalSlides;
     expect(current).toBe(1);
+    // Advance -> Regular Credits
+    current = (clampPage(current, totalSlides) + 1) % totalSlides;
+    expect(current).toBe(2);
     // Advance -> Loop back to Page 1
     current = (clampPage(current, totalSlides) + 1) % totalSlides;
     expect(current).toBe(0);
@@ -100,10 +114,11 @@ describe('Frequent Departures Slide', () => {
     for (const totalSchedulePages of [1, 2, 4, 10]) {
       const scheduleCount = Math.max(1, totalSchedulePages);
       const frequentSlideIndex = scheduleCount;
-      const totalSlides = scheduleCount + 1;
+      const creditsSlideIndex = scheduleCount + 1;
+      const totalSlides = scheduleCount + 2;
 
-      // Auto rotation total slides only includes schedule pages and frequent departures
-      expect(totalSlides).toBe(scheduleCount + 1);
+      // Auto rotation total slides strictly includes schedule pages, frequent departures, and regular credits
+      expect(totalSlides).toBe(scheduleCount + 2);
 
       // Ceremony modes are full-screen holds excluded from rotation
       const isCeremonyMode = (mode: string) => mode === 'ceremony_logos' || mode === 'ceremony_qr';
@@ -111,15 +126,21 @@ describe('Frequent Departures Slide', () => {
       expect(isCeremonyMode('ceremony_qr')).toBe(true);
       expect(isCeremonyMode('auto')).toBe(false);
       expect(isCeremonyMode('frequent')).toBe(false);
+      expect(isCeremonyMode('credits')).toBe(false);
 
-      // Target index when switching back to auto must reset to 0 (Page 1)
-      const getTargetIndex = (mode: 'auto' | 'credits' | 'frequent' | 'page' | 'ceremony_logos' | 'ceremony_qr', page = 1) => {
+      // Target index when switching modes
+      const getTargetIndex = (
+        mode: 'auto' | 'credits' | 'frequent' | 'page' | 'ceremony_logos' | 'ceremony_qr',
+        page = 1,
+      ) => {
         if (mode === 'frequent') return frequentSlideIndex;
+        if (mode === 'credits') return creditsSlideIndex;
         if (mode === 'page') return Math.min(Math.max(1, page), scheduleCount) - 1;
         return 0; // auto, ceremony_logos, ceremony_qr all point to/reset to Page 1
       };
 
       expect(getTargetIndex('frequent')).toBe(frequentSlideIndex);
+      expect(getTargetIndex('credits')).toBe(creditsSlideIndex);
       expect(getTargetIndex('page', 1)).toBe(0);
       expect(getTargetIndex('auto')).toBe(0);
       expect(getTargetIndex('ceremony_logos')).toBe(0);
