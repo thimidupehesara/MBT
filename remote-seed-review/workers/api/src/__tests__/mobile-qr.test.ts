@@ -247,5 +247,173 @@ describe('Mobile QR and Suggestions API', () => {
     expect(versionData.reloadNonce).toBe(reloadData.reloadNonce);
     expect(versionData.forceReloadToken).toBe(reloadData.reloadNonce);
   });
+
+  it('supports device_token filtering on GET /api/suggestions/mine and admin read, reply, delete moderation', async () => {
+    const tokenA = '11111111-1111-4111-8111-111111111111';
+    const tokenB = '22222222-2222-4222-8222-222222222222';
+
+    const subARes = await worker.fetch(
+      new Request('http://localhost/api/suggestions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          category: 'WRONG_TIME',
+          routeHint: 'Kandy',
+          message: 'Kandy 2:00 PM bus departed at 2:15 PM.',
+          device_token: tokenA,
+        }),
+      }),
+      env,
+    );
+    expect(subARes.status).toBe(201);
+    const subA = (await subARes.json()) as { ok: boolean; id: string };
+
+    const subBRes = await worker.fetch(
+      new Request('http://localhost/api/suggestions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          category: 'OTHER',
+          message: 'Other device feedback should stay isolated.',
+          device_token: tokenB,
+        }),
+      }),
+      env,
+    );
+    expect(subBRes.status).toBe(201);
+    const subB = (await subBRes.json()) as { ok: boolean; id: string };
+
+    // Device A sees only its own feedback with safe public fields
+    const mineBeforeRes = await worker.fetch(
+      new Request(`http://localhost/api/suggestions/mine?device_token=${encodeURIComponent(tokenA)}`),
+      env,
+    );
+    expect(mineBeforeRes.status).toBe(200);
+    const mineBefore = (await mineBeforeRes.json()) as {
+      ok: boolean;
+      suggestions: Array<Record<string, unknown>>;
+    };
+    expect(mineBefore.ok).toBe(true);
+    expect(mineBefore.suggestions).toHaveLength(1);
+    expect(mineBefore.suggestions[0]!['id']).toBe(subA.id);
+    expect(mineBefore.suggestions[0]!['is_read']).toBe(0);
+    expect(mineBefore.suggestions[0]!['admin_reply']).toBeNull();
+    expect(mineBefore.suggestions[0]!['device_token']).toBeUndefined();
+
+    // Admin marks Device A's feedback as read
+    const readRes = await worker.fetch(
+      new Request(`http://localhost/api/admin/suggestions/${subA.id}/read`, {
+        method: 'PATCH',
+        headers: {
+          Origin: 'http://localhost',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+      }),
+      env,
+    );
+    expect(readRes.status).toBe(200);
+    const readData = (await readRes.json()) as { ok: boolean; is_read: number };
+    expect(readData.ok).toBe(true);
+    expect(readData.is_read).toBe(1);
+
+    // Empty reply is rejected with 422
+    const emptyReplyRes = await worker.fetch(
+      new Request(`http://localhost/api/admin/suggestions/${subA.id}/reply`, {
+        method: 'PATCH',
+        headers: {
+          Origin: 'http://localhost',
+          'X-Requested-With': 'XMLHttpRequest',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ admin_reply: '   ' }),
+      }),
+      env,
+    );
+    expect(emptyReplyRes.status).toBe(422);
+
+    // Valid reply saves admin_reply, sets is_read=1 and replied_at
+    const replyRes = await worker.fetch(
+      new Request(`http://localhost/api/admin/suggestions/${subA.id}/reply`, {
+        method: 'PATCH',
+        headers: {
+          Origin: 'http://localhost',
+          'X-Requested-With': 'XMLHttpRequest',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ admin_reply: 'Updated to 2:15 PM. Thank you!' }),
+      }),
+      env,
+    );
+    expect(replyRes.status).toBe(200);
+    const replyData = (await replyRes.json()) as {
+      ok: boolean;
+      is_read: number;
+      admin_reply: string;
+      replied_at: string;
+    };
+    expect(replyData.ok).toBe(true);
+    expect(replyData.is_read).toBe(1);
+    expect(replyData.admin_reply).toBe('Updated to 2:15 PM. Thank you!');
+    expect(typeof replyData.replied_at).toBe('string');
+
+    // Device A sees the reply and Seen status
+    const mineAfterRes = await worker.fetch(
+      new Request(`http://localhost/api/suggestions/mine?device_token=${encodeURIComponent(tokenA)}`),
+      env,
+    );
+    expect(mineAfterRes.status).toBe(200);
+    const mineAfter = (await mineAfterRes.json()) as {
+      ok: boolean;
+      suggestions: Array<{
+        id: string;
+        is_read: number;
+        admin_reply: string | null;
+        replied_at: string | null;
+      }>;
+    };
+    expect(mineAfter.suggestions).toHaveLength(1);
+    expect(mineAfter.suggestions[0]!.is_read).toBe(1);
+    expect(mineAfter.suggestions[0]!.admin_reply).toBe('Updated to 2:15 PM. Thank you!');
+    expect(mineAfter.suggestions[0]!.replied_at).toBeTruthy();
+
+    // Admin deletes Device B's feedback
+    const delRes = await worker.fetch(
+      new Request(`http://localhost/api/admin/suggestions/${subB.id}`, {
+        method: 'DELETE',
+        headers: {
+          Origin: 'http://localhost',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+      }),
+      env,
+    );
+    expect(delRes.status).toBe(200);
+    const delData = (await delRes.json()) as { ok: boolean; deleted: boolean };
+    expect(delData.ok).toBe(true);
+    expect(delData.deleted).toBe(true);
+
+    // Deleting again returns 404
+    const delAgainRes = await worker.fetch(
+      new Request(`http://localhost/api/admin/suggestions/${subB.id}`, {
+        method: 'DELETE',
+        headers: {
+          Origin: 'http://localhost',
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+      }),
+      env,
+    );
+    expect(delAgainRes.status).toBe(404);
+
+    // Audit log recorded read, reply, and delete actions
+    const logs = fixture.sqlite
+      .prepare('SELECT action, detail FROM audit_log ORDER BY id ASC')
+      .all() as { action: string; detail: string }[];
+    expect(logs.map((l) => l.action)).toEqual([
+      'SUGGESTION_READ',
+      'SUGGESTION_REPLY',
+      'SUGGESTION_DELETE',
+    ]);
+  });
 });
 

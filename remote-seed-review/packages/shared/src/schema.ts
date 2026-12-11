@@ -355,3 +355,45 @@ export function validateScheduleDocument(input: unknown): ValidationResult {
 
   return { ok: false, errors };
 }
+
+// ---------------------------------------------------------------------------
+// Commuter Suggestions & Moderation Schemas
+// ---------------------------------------------------------------------------
+
+export const SuggestionCategorySchema = z.enum([
+  'WRONG_TIME',
+  'MISSING_BUS',
+  'APP_ISSUE',
+  'OTHER',
+]);
+
+export type SuggestionCategory = z.infer<typeof SuggestionCategorySchema>;
+
+export const SuggestionSubmitSchema = z.object({
+  category: SuggestionCategorySchema,
+  message: z
+    .string()
+    .trim()
+    .min(3, 'Message must be between 3 and 500 characters.')
+    .max(500, 'Message must be between 3 and 500 characters.'),
+  routeHint: z
+    .string()
+    .trim()
+    .max(100, 'Route hint must be at most 100 characters.')
+    .optional()
+    .nullable(),
+  device_token: z.string().trim().min(8).max(128).optional().nullable(),
+  deviceToken: z.string().trim().min(8).max(128).optional().nullable(),
+});
+
+export type SuggestionSubmitInput = z.infer<typeof SuggestionSubmitSchema>;
+
+export const SuggestionReplySchema = z.object({
+  admin_reply: z
+    .string()
+    .trim()
+    .min(1, 'Reply cannot be empty.')
+    .max(1000, 'Reply must be at most 1000 characters.'),
+});
+
+export type SuggestionReplyInput = z.infer<typeof SuggestionReplySchema>;

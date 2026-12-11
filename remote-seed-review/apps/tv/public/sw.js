@@ -1,9 +1,7 @@
-const CACHE_NAME = 'mahiyanganaya-tv-v8';
+const CACHE_NAME = 'mahiyanganaya-tv-v9';
 const PRECACHE_URLS = [
   '/tv/',
   '/tv/index.html',
-  '/tv/credits-slide.webp',
-  '/tv/credits-slide.png',
   '/tv/logos-only.png',
   '/tv/qr-only.png',
   '/tv/manifest.webmanifest',

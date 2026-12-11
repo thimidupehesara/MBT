@@ -31,6 +31,40 @@ See [AGENTS.md](../AGENTS.md) for the handover, owner items, branch status and d
 | Restore Regular Credits Slide to Normal TV Rotation & Fix Ceremony Hold Slides | Done    |
 | Audit & Setup Standalone "MTBA" PWA for PWABuilder                              | Done    |
 | Bundle & Deploy MTBA Admin APK for Admin Dashboard Download                     | Done    |
+| Replace Credits Slide in TV Auto-Rotation with Separate QR & Logos Slides       | Done    |
+| Feedback Reply, "Seen by Admin" Status, and Delete Moderation                  | Done    |
+
+## Done
+- [DONE] Feedback Reply, "Seen by Admin" Status, and Delete Moderation (No User Registration Required):
+  - 1. D1 Migration (`workers/api/migrations/0004_suggestions_moderation.sql`):
+    - Added `device_token TEXT`, `is_read INTEGER NOT NULL DEFAULT 0`, `admin_reply TEXT`, and `replied_at TEXT` to `suggestions` with `idx_suggestions_device_token`. Applied to remote D1 (`mahiyanganaya-bus-db`).
+    - Updated `workers/api/src/__tests__/database.ts` to run `0004_suggestions_moderation.sql` in test fixtures.
+  - 2. Shared Zod Schemas & Backend Endpoints (`packages/shared/src/schema.ts` & `workers/api/src/index.ts`):
+    - Added `SuggestionCategorySchema`, `SuggestionSubmitSchema`, and `SuggestionReplySchema`.
+    - Updated `POST /api/suggestions` to validate via Zod and store optional `device_token`.
+    - Added public `GET /api/suggestions/mine` filtering by `?device_token=...` (or `?ids=...` fallback) and returning only safe public fields (`id`, `category`, `route_hint`, `message`, `created_at`, `is_read`, `admin_reply`, `replied_at`).
+    - Added authenticated `PATCH /api/admin/suggestions/:id/read`, `PATCH /api/admin/suggestions/:id/reply`, and `DELETE /api/admin/suggestions/:id` with `audit_log` tracking.
+  - 3. Admin Portal UI (`apps/admin/src/App.tsx`):
+    - Added unread count badge (`X New`), `"New"` / `"Seen"` indicators, **"Mark as Read"** button, inline **"Reply"** / **"Edit Reply"** editor with saved reply display, and **"Delete"** button with confirmation.
+  - 4. Commuter Mobile App UI (`apps/mobile/src/App.tsx` & `apps/mobile/src/index.css`):
+    - Generated and persisted `mtb_feedback_device_token` UUID in `localStorage`, sent on `POST /api/suggestions`, and added `"ඔබ යැවූ අදහස් · Your Submitted Feedback"` fetching `/api/suggestions/mine` with status pills (`Replied`, `Seen by Admin`, `Sent`) and highlighted **Admin Reply** card.
+  - 5. Testing & Deployment:
+    - Added Vitest tests in `workers/api/src/__tests__/mobile-qr.test.ts` (22 test files, 269/269 tests passing).
+    - Verified `npm run typecheck` and backend `npx tsc --noEmit` (0 errors).
+    - Deployed live to Cloudflare Workers (Version ID `f70afde7-7c53-4a67-8dd3-4eabf764e537`).
+
+## Done
+- [DONE] Replace Combined `credits-slide.webp` in Normal TV Auto-Rotation with Separate `qr-only.png` & `logos-only.png` Slides:
+  - 1. Updated Normal TV Slideshow Rotation (`apps/tv/src/App.tsx`):
+    - Replaced `credits-slide.webp` in `PagedBoard` with two separate full-screen edge-to-edge slides (`#0B1120` background, `object-fit: contain`, no timetable header/footer chrome) in exact order: `[Timetable Page 1..N] -> Frequent Services -> QR & App Download (/tv/qr-only.png) -> Partner Logos & Developer Credits (/tv/logos-only.png) -> Page 1` (`totalSlides = scheduleCount + 3`).
+    - Removed all `credits-slide.webp` and `credits-slide.png` references and preloads from `apps/tv/src/App.tsx` and `apps/tv/index.html` (preloading `/tv/qr-only.png` and `/tv/logos-only.png`).
+    - Preserved Admin hold controls (`ceremony_qr`, `ceremony_logos`, `frequent`, `page`, `auto`) and `Resume 10s Auto-Scroll` reset to Page 1.
+  - 2. Service Worker Cache Bust (`apps/tv/public/sw.js`):
+    - Removed `/tv/credits-slide.webp` and `/tv/credits-slide.png` from `PRECACHE_URLS`, kept `/tv/qr-only.png` and `/tv/logos-only.png` precached, and bumped `CACHE_NAME` to `mahiyanganaya-tv-v9`.
+  - 3. Unit Tests, Typecheck & Live Deployment:
+    - Updated `apps/tv/src/__tests__/frequentSlide.test.ts` to verify the 4-stage auto-rotation sequence (`totalSlides = scheduleCount + 3`).
+    - Ran `npm test` (22 test files, 268/268 tests passing), `npm run typecheck` (0 errors), and backend `npx tsc --noEmit` (0 errors).
+    - Ran `npm run assemble` and `npm run deploy` to Cloudflare Workers (Version ID `8c4c5a3f-dfcd-4434-bebc-1296ed97ec28`).
 
 ## Done
 - [DONE] Bundle & Deploy MTBA Admin APK for Admin Dashboard Download:

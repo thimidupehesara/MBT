@@ -156,6 +156,10 @@ export interface Suggestion {
   message: string;
   route_hint: string | null;
   status: 'OPEN' | 'RESOLVED';
+  device_token?: string | null;
+  is_read?: number;
+  admin_reply?: string | null;
+  replied_at?: string | null;
 }
 
 export interface ServiceFormData {
@@ -535,6 +539,101 @@ export function App() {
   const [qrStats, setQrStats] = useState<QrStat[]>([]);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [reportsError, setReportsError] = useState<string | null>(null);
+  const [replyingSuggestionId, setReplyingSuggestionId] = useState<string | null>(null);
+  const [replyDraftText, setReplyDraftText] = useState('');
+  const [suggestionActionId, setSuggestionActionId] = useState<string | null>(null);
+  const [suggestionActionError, setSuggestionActionError] = useState<string | null>(null);
+
+  const handleMarkSuggestionRead = async (id: string) => {
+    setSuggestionActionId(id);
+    setSuggestionActionError(null);
+    try {
+      const res = await apiFetch(`/api/admin/suggestions/${encodeURIComponent(id)}/read`, {
+        method: 'PATCH',
+      });
+      const data = await safeJson<{ ok: boolean; error?: { message: string } }>(res);
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error?.message || `HTTP ${res.status}`);
+      }
+      setSuggestions((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, is_read: 1 } : item)),
+      );
+    } catch (err) {
+      setSuggestionActionError(err instanceof Error ? err.message : 'Failed to mark as read.');
+    } finally {
+      setSuggestionActionId(null);
+    }
+  };
+
+  const handleSaveSuggestionReply = async (id: string) => {
+    const trimmed = replyDraftText.trim();
+    if (!trimmed) {
+      setSuggestionActionError('Reply message cannot be empty.');
+      return;
+    }
+    setSuggestionActionId(id);
+    setSuggestionActionError(null);
+    try {
+      const res = await apiFetch(`/api/admin/suggestions/${encodeURIComponent(id)}/reply`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ admin_reply: trimmed }),
+      });
+      const data = await safeJson<{
+        ok: boolean;
+        admin_reply?: string;
+        replied_at?: string;
+        error?: { message: string };
+      }>(res);
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error?.message || `HTTP ${res.status}`);
+      }
+      setSuggestions((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                is_read: 1,
+                admin_reply: data.admin_reply ?? trimmed,
+                replied_at: data.replied_at ?? new Date().toISOString(),
+              }
+            : item,
+        ),
+      );
+      setReplyingSuggestionId(null);
+      setReplyDraftText('');
+    } catch (err) {
+      setSuggestionActionError(err instanceof Error ? err.message : 'Failed to save reply.');
+    } finally {
+      setSuggestionActionId(null);
+    }
+  };
+
+  const handleDeleteSuggestion = async (id: string) => {
+    if (!window.confirm('Delete this feedback entry permanently? This cannot be undone.')) {
+      return;
+    }
+    setSuggestionActionId(id);
+    setSuggestionActionError(null);
+    try {
+      const res = await apiFetch(`/api/admin/suggestions/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      const data = await safeJson<{ ok: boolean; error?: { message: string } }>(res);
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error?.message || `HTTP ${res.status}`);
+      }
+      setSuggestions((prev) => prev.filter((item) => item.id !== id));
+      if (replyingSuggestionId === id) {
+        setReplyingSuggestionId(null);
+        setReplyDraftText('');
+      }
+    } catch (err) {
+      setSuggestionActionError(err instanceof Error ? err.message : 'Failed to delete feedback.');
+    } finally {
+      setSuggestionActionId(null);
+    }
+  };
 
   // CSV / Excel Timetable Import State
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -4836,10 +4935,30 @@ export function App() {
 
             {/* Passenger Issue Reports & Suggestions */}
             <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4">
-              <h3 className="text-sm font-bold text-white flex items-center justify-between">
-                <span>Passenger Issue Reports & Suggestions ({suggestions.length})</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <span>Passenger Issue Reports & Suggestions ({suggestions.length})</span>
+                  {suggestions.filter((s) => (s.is_read ?? 0) === 0).length > 0 && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-600/30 text-blue-300 border border-blue-500/40">
+                      {suggestions.filter((s) => (s.is_read ?? 0) === 0).length} New
+                    </span>
+                  )}
+                </h3>
                 <span className="text-xs font-normal text-slate-400">Anonymous commuter feedback</span>
-              </h3>
+              </div>
+
+              {suggestionActionError && (
+                <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-700/70 text-rose-200 text-xs flex items-center justify-between gap-2">
+                  <span>{suggestionActionError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSuggestionActionError(null)}
+                    className="text-rose-300 hover:text-white font-bold"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
 
               {suggestions.length === 0 ? (
                 <div className="py-8 text-center text-slate-500 text-xs">
@@ -4847,29 +4966,146 @@ export function App() {
                 </div>
               ) : (
                 <div className="divide-y divide-slate-800/80">
-                  {suggestions.map((item) => (
-                    <div key={item.id} className="py-4 space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${item.category === 'WRONG_TIME'
-                              ? 'bg-amber-950 text-amber-300 border border-amber-800'
-                              : item.category === 'MISSING_BUS'
-                                ? 'bg-rose-950 text-rose-300 border border-rose-800'
-                                : 'bg-slate-800 text-slate-300'
-                            }`}
-                        >
-                          {item.category}
-                        </span>
-                        <span className="text-[11px] text-slate-400">{formatDate(item.created_at)}</span>
-                        {item.route_hint && (
-                          <span className="text-[11px] text-blue-300 font-medium">
-                            Route: {item.route_hint}
-                          </span>
+                  {suggestions.map((item) => {
+                    const isUnread = (item.is_read ?? 0) === 0;
+                    const isBusy = suggestionActionId === item.id;
+                    const isReplying = replyingSuggestionId === item.id;
+
+                    return (
+                      <div
+                        key={item.id}
+                        className={`py-4 space-y-2.5 ${
+                          isUnread
+                            ? 'bg-blue-950/20 border-l-2 border-l-blue-500 pl-3 pr-2 rounded-r-lg'
+                            : ''
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                isUnread
+                                  ? 'bg-blue-600 text-white'
+                                  : 'bg-slate-800 text-slate-400 border border-slate-700'
+                              }`}
+                            >
+                              {isUnread ? 'New' : 'Seen'}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold ${item.category === 'WRONG_TIME'
+                                  ? 'bg-amber-950 text-amber-300 border border-amber-800'
+                                  : item.category === 'MISSING_BUS'
+                                    ? 'bg-rose-950 text-rose-300 border border-rose-800'
+                                    : 'bg-slate-800 text-slate-300'
+                                }`}
+                            >
+                              {item.category}
+                            </span>
+                            <span className="text-[11px] text-slate-400">{formatDate(item.created_at)}</span>
+                            {item.route_hint && (
+                              <span className="text-[11px] text-blue-300 font-medium">
+                                Route: {item.route_hint}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            {isUnread && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleMarkSuggestionRead(item.id)}
+                                className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-blue-300 border border-slate-700 text-[11px] font-semibold transition-colors disabled:opacity-50"
+                              >
+                                Mark as Read
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => {
+                                if (isReplying) {
+                                  setReplyingSuggestionId(null);
+                                  setReplyDraftText('');
+                                } else {
+                                  setReplyingSuggestionId(item.id);
+                                  setReplyDraftText(item.admin_reply ?? '');
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/70 text-emerald-300 border border-emerald-800/70 text-[11px] font-semibold transition-colors disabled:opacity-50"
+                            >
+                              {isReplying ? 'Cancel' : item.admin_reply ? 'Edit Reply' : 'Reply'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleDeleteSuggestion(item.id)}
+                              className="px-2.5 py-1 rounded-lg bg-rose-950/60 hover:bg-rose-900/70 text-rose-300 border border-rose-800/70 text-[11px] font-semibold transition-colors disabled:opacity-50"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+
+                        <p className="text-xs text-slate-200 leading-relaxed">{item.message}</p>
+
+                        {item.admin_reply && !isReplying && (
+                          <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-800/60 space-y-1">
+                            <div className="flex items-center justify-between gap-2 text-[10px] font-bold text-emerald-300 uppercase tracking-wide">
+                              <span>Admin Reply</span>
+                              {item.replied_at && (
+                                <span className="font-normal normal-case text-emerald-400/80">
+                                  {formatDate(item.replied_at)}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-emerald-100 leading-relaxed whitespace-pre-wrap">
+                              {item.admin_reply}
+                            </p>
+                          </div>
+                        )}
+
+                        {isReplying && (
+                          <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-700 space-y-2">
+                            <textarea
+                              rows={3}
+                              maxLength={1000}
+                              value={replyDraftText}
+                              onChange={(e) => setReplyDraftText(e.target.value)}
+                              placeholder="Write a helpful reply in Sinhala or English..."
+                              className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                            />
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] text-slate-500">
+                                {replyDraftText.length}/1000 · Saving also marks as Seen
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => {
+                                    setReplyingSuggestionId(null);
+                                    setReplyDraftText('');
+                                  }}
+                                  className="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy || replyDraftText.trim().length === 0}
+                                  onClick={() => void handleSaveSuggestionReply(item.id)}
+                                  className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold disabled:opacity-50"
+                                >
+                                  {isBusy ? 'Saving...' : 'Save Reply'}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
                         )}
                       </div>
-                      <p className="text-xs text-slate-200 leading-relaxed">{item.message}</p>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
