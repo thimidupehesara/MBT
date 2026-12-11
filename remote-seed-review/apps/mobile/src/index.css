@@ -823,6 +823,135 @@ body {
   color: var(--text-secondary);
 }
 
+/* Your Submitted Feedback section inside SuggestionModal */
+.my-feedback-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.my-feedback-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.my-feedback-title-si {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.my-feedback-title-en {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.my-feedback-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.my-feedback-card {
+  background: #0f172a;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.my-feedback-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.my-feedback-date {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.feedback-status-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.feedback-status-pill.replied {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.45);
+}
+
+.feedback-status-pill.seen {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+
+.feedback-status-pill.sent {
+  background: rgba(148, 163, 184, 0.14);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+.my-feedback-route {
+  font-size: 0.75rem;
+  color: #93c5fd;
+  font-weight: 600;
+}
+
+.my-feedback-msg {
+  font-size: 0.85rem;
+  color: #e2e8f0;
+  line-height: 1.45;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.admin-reply-box {
+  background: rgba(6, 78, 59, 0.45);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-reply-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #6ee7b7;
+}
+
+.admin-reply-date {
+  font-weight: 400;
+  color: #a7f3d0;
+  font-size: 0.68rem;
+}
+
+.admin-reply-text {
+  font-size: 0.84rem;
+  color: #ecfdf5;
+  line-height: 1.45;
+  margin: 0;
+  white-space: pre-wrap;
+}
+
 /* Single Sticky "Get the App" Footer Button */
 .install-banner {
   position: fixed;

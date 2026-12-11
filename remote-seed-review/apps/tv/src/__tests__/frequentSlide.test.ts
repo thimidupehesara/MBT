@@ -40,16 +40,18 @@ describe('Frequent Departures Slide', () => {
     expect(FREQUENT_SERVICES[2]!.badgeSi).toBe('විනාඩි 15');
   });
 
-  it('rotates correctly in auto mode: [Pages 1..N] -> Frequent Services -> Regular Credits -> Page 1', () => {
+  it('rotates correctly in auto mode: [Pages 1..N] -> Frequent Services -> QR Only -> Logos Only -> Page 1', () => {
     const totalSchedulePages = 4;
     const scheduleCount = Math.max(1, totalSchedulePages);
     const frequentSlideIndex = scheduleCount; // 4
-    const creditsSlideIndex = scheduleCount + 1; // 5
-    const totalSlides = scheduleCount + 2; // 6 (Pages 1..4 + Frequent Services + Regular Credits)
+    const qrSlideIndex = scheduleCount + 1; // 5
+    const logosSlideIndex = scheduleCount + 2; // 6
+    const totalSlides = scheduleCount + 3; // 7 (Pages 1..4 + Frequent Services + QR Only + Logos Only)
 
-    expect(totalSlides).toBe(6);
+    expect(totalSlides).toBe(7);
     expect(frequentSlideIndex).toBe(4);
-    expect(creditsSlideIndex).toBe(5);
+    expect(qrSlideIndex).toBe(5);
+    expect(logosSlideIndex).toBe(6);
 
     // Sequence of indices through a full rotation
     const sequence: number[] = [];
@@ -59,28 +61,37 @@ describe('Frequent Departures Slide', () => {
       current = (clampPage(current, totalSlides) + 1) % totalSlides;
     }
 
-    expect(sequence).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(sequence).toEqual([0, 1, 2, 3, 4, 5, 6]);
     // The next advance wraps smoothly back to 0 (Page 1)
     expect(current).toBe(0);
 
     // Classification of each slide index
     for (let i = 0; i < totalSlides; i++) {
       const isFrequent = i === frequentSlideIndex;
-      const isCredits = i === creditsSlideIndex;
-      const isSchedule = !isFrequent && !isCredits;
+      const isQr = i === qrSlideIndex;
+      const isLogos = i === logosSlideIndex;
+      const isSchedule = !isFrequent && !isQr && !isLogos;
 
       if (i < 4) {
         expect(isSchedule).toBe(true);
         expect(isFrequent).toBe(false);
-        expect(isCredits).toBe(false);
+        expect(isQr).toBe(false);
+        expect(isLogos).toBe(false);
       } else if (i === 4) {
         expect(isSchedule).toBe(false);
         expect(isFrequent).toBe(true);
-        expect(isCredits).toBe(false);
+        expect(isQr).toBe(false);
+        expect(isLogos).toBe(false);
       } else if (i === 5) {
         expect(isSchedule).toBe(false);
         expect(isFrequent).toBe(false);
-        expect(isCredits).toBe(true);
+        expect(isQr).toBe(true);
+        expect(isLogos).toBe(false);
+      } else if (i === 6) {
+        expect(isSchedule).toBe(false);
+        expect(isFrequent).toBe(false);
+        expect(isQr).toBe(false);
+        expect(isLogos).toBe(true);
       }
     }
   });
@@ -89,12 +100,14 @@ describe('Frequent Departures Slide', () => {
     const totalSchedulePages = 1;
     const scheduleCount = Math.max(1, totalSchedulePages);
     const frequentSlideIndex = scheduleCount; // 1
-    const creditsSlideIndex = scheduleCount + 1; // 2
-    const totalSlides = scheduleCount + 2; // 3
+    const qrSlideIndex = scheduleCount + 1; // 2
+    const logosSlideIndex = scheduleCount + 2; // 3
+    const totalSlides = scheduleCount + 3; // 4
 
-    expect(totalSlides).toBe(3);
+    expect(totalSlides).toBe(4);
     expect(frequentSlideIndex).toBe(1);
-    expect(creditsSlideIndex).toBe(2);
+    expect(qrSlideIndex).toBe(2);
+    expect(logosSlideIndex).toBe(3);
 
     let current = 0;
     // Page 1
@@ -102,25 +115,28 @@ describe('Frequent Departures Slide', () => {
     // Advance -> Frequent Departures
     current = (clampPage(current, totalSlides) + 1) % totalSlides;
     expect(current).toBe(1);
-    // Advance -> Regular Credits
+    // Advance -> QR Only
     current = (clampPage(current, totalSlides) + 1) % totalSlides;
     expect(current).toBe(2);
+    // Advance -> Logos Only
+    current = (clampPage(current, totalSlides) + 1) % totalSlides;
+    expect(current).toBe(3);
     // Advance -> Loop back to Page 1
     current = (clampPage(current, totalSlides) + 1) % totalSlides;
     expect(current).toBe(0);
   });
 
-  it('correctly targets hold modes and excludes ceremony slides from auto rotation', () => {
+  it('correctly targets hold modes and keeps ceremony hold slides available', () => {
     for (const totalSchedulePages of [1, 2, 4, 10]) {
       const scheduleCount = Math.max(1, totalSchedulePages);
       const frequentSlideIndex = scheduleCount;
-      const creditsSlideIndex = scheduleCount + 1;
-      const totalSlides = scheduleCount + 2;
+      const logosSlideIndex = scheduleCount + 2;
+      const totalSlides = scheduleCount + 3;
 
-      // Auto rotation total slides strictly includes schedule pages, frequent departures, and regular credits
-      expect(totalSlides).toBe(scheduleCount + 2);
+      // Auto rotation total slides includes schedule pages, frequent departures, QR only, and Logos only
+      expect(totalSlides).toBe(scheduleCount + 3);
 
-      // Ceremony modes are full-screen holds excluded from rotation
+      // Ceremony modes are full-screen holds triggered on demand
       const isCeremonyMode = (mode: string) => mode === 'ceremony_logos' || mode === 'ceremony_qr';
       expect(isCeremonyMode('ceremony_logos')).toBe(true);
       expect(isCeremonyMode('ceremony_qr')).toBe(true);
@@ -134,13 +150,13 @@ describe('Frequent Departures Slide', () => {
         page = 1,
       ) => {
         if (mode === 'frequent') return frequentSlideIndex;
-        if (mode === 'credits') return creditsSlideIndex;
+        if (mode === 'credits') return logosSlideIndex;
         if (mode === 'page') return Math.min(Math.max(1, page), scheduleCount) - 1;
         return 0; // auto, ceremony_logos, ceremony_qr all point to/reset to Page 1
       };
 
       expect(getTargetIndex('frequent')).toBe(frequentSlideIndex);
-      expect(getTargetIndex('credits')).toBe(creditsSlideIndex);
+      expect(getTargetIndex('credits')).toBe(logosSlideIndex);
       expect(getTargetIndex('page', 1)).toBe(0);
       expect(getTargetIndex('auto')).toBe(0);
       expect(getTargetIndex('ceremony_logos')).toBe(0);

@@ -490,6 +490,52 @@ function ScheduleCard({ row }: { row: BoardRow }) {
   );
 }
 
+interface MyFeedbackItem {
+  id: string;
+  category: Category;
+  route_hint: string | null;
+  message: string;
+  created_at: string;
+  is_read: number;
+  admin_reply: string | null;
+  replied_at: string | null;
+}
+
+const FEEDBACK_TOKEN_KEY = 'mtb_feedback_device_token';
+
+function getFeedbackDeviceToken(): string {
+  try {
+    const existing = localStorage.getItem(FEEDBACK_TOKEN_KEY);
+    if (existing && existing.trim().length >= 8) {
+      return existing.trim();
+    }
+    const generated =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    localStorage.setItem(FEEDBACK_TOKEN_KEY, generated);
+    return generated;
+  } catch {
+    return `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+  }
+}
+
+function formatFeedbackDate(iso: string): string {
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
+  } catch {
+    return iso;
+  }
+}
+
 function SuggestionModal({
   prefilledRoute,
   onClose,
@@ -503,6 +549,28 @@ function SuggestionModal({
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deviceToken] = useState<string>(() => getFeedbackDeviceToken());
+  const [myFeedback, setMyFeedback] = useState<MyFeedbackItem[]>([]);
+
+  async function loadMyFeedback(token: string) {
+    try {
+      const res = await fetch(
+        `/api/suggestions/mine?device_token=${encodeURIComponent(token)}`,
+        { cache: 'no-store' },
+      );
+      if (!res.ok) return;
+      const data = (await res.json()) as { ok?: boolean; suggestions?: MyFeedbackItem[] };
+      if (data.ok && Array.isArray(data.suggestions)) {
+        setMyFeedback(data.suggestions);
+      }
+    } catch {
+      // Ignore network errors when loading history
+    }
+  }
+
+  useEffect(() => {
+    void loadMyFeedback(deviceToken);
+  }, [deviceToken]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -520,6 +588,7 @@ function SuggestionModal({
           category,
           routeHint: routeHint.trim() || undefined,
           message: message.trim(),
+          device_token: deviceToken,
         }),
       });
       const data = (await res.json()) as { ok: boolean; error?: { message: string } };
@@ -527,6 +596,8 @@ function SuggestionModal({
         throw new Error(data.error?.message || `HTTP ${res.status}`);
       }
       setSuccess(true);
+      setMessage('');
+      void loadMyFeedback(deviceToken);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Submission failed';
       setError(`යැවීම අසාර්ථක විය: ${msg} / Failed to submit. Please try again.`);
@@ -624,6 +695,58 @@ function SuggestionModal({
               </button>
             </div>
           </form>
+        )}
+
+        {myFeedback.length > 0 && (
+          <div className="my-feedback-section">
+            <div className="my-feedback-header">
+              <span className="my-feedback-title-si">ඔබ යැවූ අදහස්</span>
+              <span className="my-feedback-title-en">Your Submitted Feedback</span>
+            </div>
+            <div className="my-feedback-list">
+              {myFeedback.map((item) => {
+                const hasReply = Boolean(item.admin_reply && item.admin_reply.trim().length > 0);
+                const isSeen = item.is_read === 1;
+                return (
+                  <div key={item.id} className="my-feedback-card">
+                    <div className="my-feedback-meta">
+                      <span className="my-feedback-date">{formatFeedbackDate(item.created_at)}</span>
+                      {hasReply ? (
+                        <span className="feedback-status-pill replied">
+                          පිළිතුරු ලැබී ඇත · Replied
+                        </span>
+                      ) : isSeen ? (
+                        <span className="feedback-status-pill seen">
+                          ✓ පරීක්ෂා කර ඇත · Seen by Admin
+                        </span>
+                      ) : (
+                        <span className="feedback-status-pill sent">
+                          යවා ඇත · Sent
+                        </span>
+                      )}
+                    </div>
+                    {item.route_hint && (
+                      <div className="my-feedback-route">{item.route_hint}</div>
+                    )}
+                    <p className="my-feedback-msg">{item.message}</p>
+                    {hasReply && (
+                      <div className="admin-reply-box">
+                        <div className="admin-reply-label">
+                          <span>පාලක පිළිතුර · Admin Reply</span>
+                          {item.replied_at && (
+                            <span className="admin-reply-date">
+                              {formatFeedbackDate(item.replied_at)}
+                            </span>
+                          )}
+                        </div>
+                        <p className="admin-reply-text">{item.admin_reply}</p>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         )}
       </div>
     </div>

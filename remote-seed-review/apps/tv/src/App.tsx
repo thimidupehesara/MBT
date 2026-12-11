@@ -290,9 +290,10 @@ function PagedBoard({
   const totalSchedulePages = pages.length;
   const scheduleCount = Math.max(1, totalSchedulePages);
   const frequentSlideIndex = scheduleCount;
-  const creditsSlideIndex = scheduleCount + 1;
-  // Full auto rotation: [Timetable Page 1..N, Frequent Services Slide, Regular Credits Slide]
-  const totalSlides = scheduleCount + 2;
+  const qrSlideIndex = scheduleCount + 1;
+  const logosSlideIndex = scheduleCount + 2;
+  // Full auto rotation: [Timetable Page 1..N, Frequent Services Slide, QR Only Slide, Logos Only Slide]
+  const totalSlides = scheduleCount + 3;
   const [index, setIndex] = useState(0);
   const [hidden, setHidden] = useState(false);
   const [deadline, setDeadline] = useState<number | null>(null);
@@ -301,8 +302,10 @@ function PagedBoard({
   );
   const slideIndex = clampPage(index, totalSlides);
   const isFrequentSlide = tvHold.mode === 'frequent' || slideIndex === frequentSlideIndex;
-  const isCreditsSlide = tvHold.mode === 'credits' || slideIndex === creditsSlideIndex;
-  const page = (isFrequentSlide || isCreditsSlide) ? 0 : clampPage(slideIndex, scheduleCount);
+  const isQrSlide = slideIndex === qrSlideIndex;
+  const isLogosSlide = tvHold.mode === 'credits' || slideIndex === logosSlideIndex;
+  const isFullscreenAutoSlide = isQrSlide || isLogosSlide;
+  const page = (isFrequentSlide || isFullscreenAutoSlide) ? 0 : clampPage(slideIndex, scheduleCount);
   const currentRows = pages[page] ?? [];
   const targetSlots = TV_ROWS_PER_PAGE;
   const fade = reduced ? 0 : display.fadeMs;
@@ -320,7 +323,7 @@ function PagedBoard({
   // When switching back to auto, reset immediately to Page 1 of the timetable.
   useEffect(() => {
     if (tvHold.mode === 'credits') {
-      setIndex(creditsSlideIndex);
+      setIndex(logosSlideIndex);
       setHidden(false);
     } else if (tvHold.mode === 'frequent') {
       setIndex(frequentSlideIndex);
@@ -333,7 +336,7 @@ function PagedBoard({
       setIndex(0);
       setHidden(false);
     }
-  }, [tvHold.mode, tvHold.page, tvHold.updatedAt, scheduleCount, frequentSlideIndex, creditsSlideIndex]);
+  }, [tvHold.mode, tvHold.page, tvHold.updatedAt, scheduleCount, frequentSlideIndex, logosSlideIndex]);
 
   // Handle slide rotation timer (only when tvHold.mode is 'auto')
   useLayoutEffect(() => {
@@ -363,43 +366,54 @@ function PagedBoard({
       clearTimeout(swap);
     };
   }, [totalSlides, slideIndex, fade, display.dwellSeconds, tvHold.mode, tvHold.updatedAt]);
-  useEffect(() => {
-    const img = new Image();
-    img.src = '/tv/credits-slide.webp';
-    img.decode?.().catch(() => {});
-    const imgPng = new Image();
-    imgPng.src = '/tv/credits-slide.png';
-    imgPng.decode?.().catch(() => {});
-  }, []);
   return (
     <>
       {deadline !== null && <PageCountdown deadline={deadline} reduced={reduced} />}
       {createPortal(
-        <div
-          className={`credits-slide${isCreditsSlide ? ' active' : ''}`}
-          style={{
-            opacity: isCreditsSlide ? (hidden ? 0 : 1) : 0,
-            visibility: isCreditsSlide ? 'visible' : 'hidden',
-            pointerEvents: isCreditsSlide ? 'auto' : 'none',
-            transition: `opacity ${fade / 2}ms ease-in-out, visibility ${fade / 2}ms`,
-          }}
-          aria-hidden={!isCreditsSlide}
-          aria-label="Credits"
-        >
-          <img
-            src="/tv/credits-slide.webp"
-            onError={(e) => {
-              const target = e.currentTarget;
-              if (!target.src.endsWith('credits-slide.png')) {
-                target.src = '/tv/credits-slide.png';
-              }
+        <>
+          <div
+            className={`credits-slide${isQrSlide ? ' active' : ''}`}
+            style={{
+              background: '#0B1120',
+              opacity: isQrSlide ? (hidden ? 0 : 1) : 0,
+              visibility: isQrSlide ? 'visible' : 'hidden',
+              pointerEvents: isQrSlide ? 'auto' : 'none',
+              transition: `opacity ${fade / 2}ms ease-in-out, visibility ${fade / 2}ms`,
             }}
-            alt="Credits"
-            className="credits-slide-img"
-            loading="eager"
-            decoding="async"
-          />
-        </div>,
+            aria-hidden={!isQrSlide}
+            aria-label="QR & App Download Slide"
+          >
+            <img
+              src="/tv/qr-only.png"
+              alt="QR & App Download Slide"
+              className="credits-slide-img"
+              style={{ background: '#0B1120' }}
+              loading="eager"
+              decoding="async"
+            />
+          </div>
+          <div
+            className={`credits-slide${isLogosSlide ? ' active' : ''}`}
+            style={{
+              background: '#0B1120',
+              opacity: isLogosSlide ? (hidden ? 0 : 1) : 0,
+              visibility: isLogosSlide ? 'visible' : 'hidden',
+              pointerEvents: isLogosSlide ? 'auto' : 'none',
+              transition: `opacity ${fade / 2}ms ease-in-out, visibility ${fade / 2}ms`,
+            }}
+            aria-hidden={!isLogosSlide}
+            aria-label="Partner Logos & Developer Credits Slide"
+          >
+            <img
+              src="/tv/logos-only.png"
+              alt="Partner Logos & Developer Credits Slide"
+              className="credits-slide-img"
+              style={{ background: '#0B1120' }}
+              loading="eager"
+              decoding="async"
+            />
+          </div>
+        </>,
         document.body,
       )}
       <div className="board-middle-region">
@@ -407,10 +421,10 @@ function PagedBoard({
           ref={tableRegionRef}
           className="table-region"
           style={{
-            visibility: (!isCreditsSlide && !isFrequentSlide) ? 'visible' : 'hidden',
-            opacity: (!isCreditsSlide && !isFrequentSlide) ? (hidden ? 0 : 1) : 0,
+            visibility: (!isFullscreenAutoSlide && !isFrequentSlide) ? 'visible' : 'hidden',
+            opacity: (!isFullscreenAutoSlide && !isFrequentSlide) ? (hidden ? 0 : 1) : 0,
             transition: `opacity ${fade / 2}ms ease-in-out, visibility ${fade / 2}ms ease-in-out`,
-            pointerEvents: (!isCreditsSlide && !isFrequentSlide) ? 'auto' : 'none',
+            pointerEvents: (!isFullscreenAutoSlide && !isFrequentSlide) ? 'auto' : 'none',
           }}
         >
           {board.usedFallbackWindow && board.totalRows > 0 && (
@@ -459,7 +473,7 @@ function PagedBoard({
         />
       </div>
       {indicator &&
-        !isCreditsSlide &&
+        !isFullscreenAutoSlide &&
         createPortal(
           isFrequentSlide ? (
             <div className="page-progress">
@@ -584,12 +598,6 @@ export default function App() {
     const imgQr = new Image();
     imgQr.src = '/tv/qr-only.png';
     imgQr.decode?.().catch(() => {});
-    const img = new Image();
-    img.src = '/tv/credits-slide.webp';
-    img.decode?.().catch(() => {});
-    const imgPng = new Image();
-    imgPng.src = '/tv/credits-slide.png';
-    imgPng.decode?.().catch(() => {});
   }, []);
 
   const isCeremonyLogos = tvHold.mode === 'ceremony_logos';

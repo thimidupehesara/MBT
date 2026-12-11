@@ -9,6 +9,8 @@ import {
   validateLastVerified,
   validateScheduleDocument,
   toWeekdayNumber,
+  SuggestionSubmitSchema,
+  SuggestionReplySchema,
   type ScheduleDocument,
   type BusService,
   type FrequentServicesConfig,
@@ -368,9 +370,71 @@ async function staff(request: Request, env: Env, path: string): Promise<Response
     res.headers.set('Cache-Control', 'no-store');
     return res;
   }
+  const suggestionReadMatch = /^\/api\/admin\/suggestions\/([^/]+)\/read$/.exec(path);
+  if (suggestionReadMatch && method === 'PATCH') {
+    const id = decodeURIComponent(suggestionReadMatch[1]!);
+    const updateRes = await store
+      .sql('UPDATE suggestions SET is_read = 1 WHERE id = ?', id)
+      .run();
+    if (updateRes.meta.changes === 0) {
+      return notFound();
+    }
+    await store
+      .sql(
+        'INSERT INTO audit_log (at, login_id, action, detail) VALUES (?, ?, ?, ?)',
+        new Date().toISOString(),
+        user.loginId,
+        'SUGGESTION_READ',
+        id,
+      )
+      .run();
+    return ok({ id, is_read: 1 });
+  }
+  const suggestionReplyMatch = /^\/api\/admin\/suggestions\/([^/]+)\/reply$/.exec(path);
+  if (suggestionReplyMatch && method === 'PATCH') {
+    const id = decodeURIComponent(suggestionReplyMatch[1]!);
+    const body = object(await readJson(request));
+    const parsed = SuggestionReplySchema.safeParse({
+      admin_reply: body['admin_reply'] ?? body['reply'],
+    });
+    if (!parsed.success) {
+      throw new ApiError(
+        422,
+        'INVALID_REPLY',
+        parsed.error.issues[0]?.message ?? 'Invalid reply text.',
+      );
+    }
+    const repliedAt = new Date().toISOString();
+    const updateRes = await store
+      .sql(
+        'UPDATE suggestions SET admin_reply = ?, is_read = 1, replied_at = ? WHERE id = ?',
+        parsed.data.admin_reply,
+        repliedAt,
+        id,
+      )
+      .run();
+    if (updateRes.meta.changes === 0) {
+      return notFound();
+    }
+    await store
+      .sql(
+        'INSERT INTO audit_log (at, login_id, action, detail) VALUES (?, ?, ?, ?)',
+        repliedAt,
+        user.loginId,
+        'SUGGESTION_REPLY',
+        id,
+      )
+      .run();
+    return ok({
+      id,
+      is_read: 1,
+      admin_reply: parsed.data.admin_reply,
+      replied_at: repliedAt,
+    });
+  }
   const suggestionPatchMatch = /^\/api\/admin\/suggestions\/([^/]+)$/.exec(path);
   if (suggestionPatchMatch && method === 'PATCH') {
-    const id = suggestionPatchMatch[1]!;
+    const id = decodeURIComponent(suggestionPatchMatch[1]!);
     const body = object(await readJson(request));
     const status = String(body['status'] ?? 'RESOLVED').trim().toUpperCase();
     if (!['OPEN', 'RESOLVED'].includes(status)) {
@@ -383,6 +447,23 @@ async function staff(request: Request, env: Env, path: string): Promise<Response
       return notFound();
     }
     return ok({ id, status });
+  }
+  if (suggestionPatchMatch && method === 'DELETE') {
+    const id = decodeURIComponent(suggestionPatchMatch[1]!);
+    const delRes = await store.sql('DELETE FROM suggestions WHERE id = ?', id).run();
+    if (delRes.meta.changes === 0) {
+      return notFound();
+    }
+    await store
+      .sql(
+        'INSERT INTO audit_log (at, login_id, action, detail) VALUES (?, ?, ?, ?)',
+        new Date().toISOString(),
+        user.loginId,
+        'SUGGESTION_DELETE',
+        id,
+      )
+      .run();
+    return ok({ id, deleted: true });
   }
   if (
     (path === '/api/admin/qr-stats' || path === '/api/reports' || path === '/api/analytics') &&
@@ -1114,9 +1195,6 @@ async function handleQr(request: Request, env: Env): Promise<Response> {
   return Response.redirect(new URL('/mobile/', request.url).toString(), 302);
 }
 
-const VALID_CATEGORIES = ['WRONG_TIME', 'MISSING_BUS', 'APP_ISSUE', 'OTHER'] as const;
-type SuggestionCategory = (typeof VALID_CATEGORIES)[number];
-
 async function handleSuggestions(request: Request, env: Env): Promise<Response> {
   if (request.method === 'OPTIONS') {
     return new Response(null, {
@@ -1140,48 +1218,80 @@ async function handleSuggestions(request: Request, env: Env): Promise<Response> 
     throw new ApiError(400, 'INVALID_JSON', 'Invalid JSON body.');
   }
 
-  const category = String(body['category'] ?? '').trim();
-  if (!VALID_CATEGORIES.includes(category as SuggestionCategory)) {
-    throw new ApiError(
-      422,
-      'INVALID_CATEGORY',
-      `Category must be one of: ${VALID_CATEGORIES.join(', ')}.`,
-    );
+  const parsed = SuggestionSubmitSchema.safeParse(body);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const firstPath = String(issue?.path[0] ?? '');
+    const code =
+      firstPath === 'category'
+        ? 'INVALID_CATEGORY'
+        : firstPath === 'message'
+          ? 'INVALID_MESSAGE'
+          : firstPath === 'routeHint'
+            ? 'INVALID_ROUTE_HINT'
+            : 'INVALID_SUGGESTION';
+    throw new ApiError(422, code, issue?.message ?? 'Invalid suggestion input.');
   }
 
-  const rawMessage = typeof body['message'] === 'string' ? body['message'].trim() : '';
-  if (rawMessage.length < 3 || rawMessage.length > 500) {
-    throw new ApiError(
-      422,
-      'INVALID_MESSAGE',
-      'Message must be between 3 and 500 characters.',
-    );
-  }
-
-  let routeHint: string | null = null;
-  if (typeof body['routeHint'] === 'string') {
-    const trimmed = body['routeHint'].trim();
-    if (trimmed.length > 0) {
-      if (trimmed.length > 100) {
-        throw new ApiError(422, 'INVALID_ROUTE_HINT', 'Route hint must be at most 100 characters.');
-      }
-      routeHint = trimmed;
-    }
-  }
+  const { category, message: rawMessage } = parsed.data;
+  const routeHint = parsed.data.routeHint && parsed.data.routeHint.length > 0 ? parsed.data.routeHint : null;
+  const rawDeviceToken = parsed.data.device_token ?? parsed.data.deviceToken ?? null;
+  const deviceToken = rawDeviceToken && rawDeviceToken.length > 0 ? rawDeviceToken : null;
 
   const id = crypto.randomUUID();
   const createdAt = new Date().toISOString();
 
   await env.DB.prepare(
-    'INSERT INTO suggestions (id, created_at, category, route_hint, message, status) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO suggestions (id, created_at, category, route_hint, message, status, device_token, is_read) VALUES (?, ?, ?, ?, ?, ?, ?, 0)',
   )
-    .bind(id, createdAt, category, routeHint, rawMessage, 'OPEN')
+    .bind(id, createdAt, category, routeHint, rawMessage, 'OPEN', deviceToken)
     .run();
 
   return new Response(JSON.stringify({ ok: true, id }), {
     status: 201,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': '*',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+async function handleMySuggestions(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const rawToken = url.searchParams.get('device_token')?.trim() ?? '';
+  const rawIds = url.searchParams.get('ids')?.trim() ?? '';
+
+  let rows: Record<string, unknown>[] = [];
+  if (rawToken.length >= 8 && rawToken.length <= 128) {
+    const res = await env.DB.prepare(
+      'SELECT id, category, route_hint, message, created_at, is_read, admin_reply, replied_at FROM suggestions WHERE device_token = ? ORDER BY created_at DESC LIMIT 50',
+    )
+      .bind(rawToken)
+      .all();
+    rows = res.results;
+  } else if (rawIds.length > 0) {
+    const ids = rawIds
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 8 && s.length <= 64)
+      .slice(0, 20);
+    if (ids.length > 0) {
+      const placeholders = ids.map(() => '?').join(',');
+      const res = await env.DB.prepare(
+        `SELECT id, category, route_hint, message, created_at, is_read, admin_reply, replied_at FROM suggestions WHERE id IN (${placeholders}) ORDER BY created_at DESC LIMIT 50`,
+      )
+        .bind(...ids)
+        .all();
+      rows = res.results;
+    }
+  }
+
+  return new Response(JSON.stringify({ ok: true, suggestions: rows }), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
       'Access-Control-Allow-Origin': '*',
       'X-Content-Type-Options': 'nosniff',
     },
@@ -1215,6 +1325,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
   if (path === '/api/suggestions') {
     return handleSuggestions(request, env);
+  }
+  if (path === '/api/suggestions/mine' && request.method === 'GET') {
+    return handleMySuggestions(request, env);
   }
   if (path === '/schedule.json' && request.method === 'GET') {
     const serverNow = Date.now();
